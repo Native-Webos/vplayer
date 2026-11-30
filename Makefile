@@ -37,9 +37,8 @@ JOBS        ?= $(shell nproc)
 UID_GID     := $(shell id -u):$(shell id -g)
 TTY         := $(shell [ -t 0 ] && echo -it)
 
-# The webOS native app kit, pinned. KIT=/abs/path mounts a local checkout instead. Our fork keeps the
-# pinned commit; the original is https://github.com/Native-Webos/webos-native-app-kit.git.
-KIT_REPO    ?= https://github.com/etix-git/webos-native-app-kit.git
+# The webOS native app kit, pinned. KIT=/abs/path mounts a local checkout instead.
+KIT_REPO    ?= https://github.com/Native-Webos/webos-native-app-kit.git
 KIT_REF     ?= 10d4b7a907f24f18649e8c8cd8e36cc7bc71d7f7
 VLC_VERSION ?= 3.0.24
 # Where VLC comes from (github.com/videolan/vlc.git is VideoLAN's own copy). The contribs' tarballs
@@ -92,7 +91,7 @@ LIBVLC = IMAGE=$(IMAGE) JOBS=$(JOBS) VLC_VERSION=$(VLC_VERSION) VLC_REPO=$(VLC_R
 	CONTRIB_MIRROR=$(CONTRIB_MIRROR) libvlc/build.sh
 
 # The repository whose releases the manifest points at (app/tools/make-manifest.py).
-REPO        ?= https://github.com/etix-git/vplayer-mod
+REPO        ?= https://github.com/Native-Webos/vplayer
 
 ipk_latest = $(shell ls -t $(DIST)/$(APP_ID)_*_arm.ipk 2>/dev/null | head -n 1)
 

@@ -6,19 +6,6 @@ for 4K/HDR and VLC's software decoders for everything else.
 
 Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 
-## About this fork
-
-This is a modified version of [Native-Webos/vplayer](https://github.com/Native-Webos/vplayer), kept by
-etix-git on the `mod/etix` branch, changed since November 2026. It adds a list view and sorting by
-date, subtitle and control bar styling, a clock in the player, Magic Remote pointer support on the
-player controls and hints for USB drives the TV did not share; the commit log has the details. It is
-not made, endorsed or supported by the original authors.
-
-It keeps the app id `com.sostk.vplayer`, so it installs over the original Pylon and keeps its
-settings; installing or updating the original (also from the Homebrew Channel) replaces it again.
-
-Like the original, it is free software under GPL-3.0-or-later (see [Licence](#licence)).
-
 - Design and evidence: [docs/RESEARCH.md](docs/RESEARCH.md)
 - Plan and status: [docs/ROADMAP.md](docs/ROADMAP.md)
 - A USB drive the TV does not share with apps: [docs/USB-DRIVES.md](docs/USB-DRIVES.md)
@@ -135,20 +122,19 @@ Each release on GitHub carries the `.ipk` and `com.sostk.vplayer.manifest.json`,
 must not be marked as a pre-release to reach the channel. Listing icons: `app/packaging/icon160.png`
 and `icon320.png` (`app/tools/make-icons.py`).
 
-A release of this fork (the tag must be `v` + `VPLAYER_VERSION` from `app/CMakeLists.txt`):
+A release (the tag must be `v` + `VPLAYER_VERSION` from `app/CMakeLists.txt`):
 
 ```sh
 make ipk
-make manifest TAG=vX.Y.Z REPO=https://github.com/etix-git/vplayer-mod
+make manifest TAG=vX.Y.Z
 ```
 
 Attach `dist/com.sostk.vplayer_X.Y.Z_arm.ipk` and `dist/com.sostk.vplayer.manifest.json` to the
 release. The source is not attached: [docs/SOURCES.md](docs/SOURCES.md) says where each part is
-(the tag, the kit's pinned commit, VLC's tag, the `contribs-vlc-3.0.24` release with every contrib
-tarball) and `make full-sources` fetches all of it. The package names that page as its source
-(`licenses/SOURCE.txt`, `VPLAYER_SOURCE_URL` in `app/CMakeLists.txt`) and carries VLC's licence texts
-(`vlc-licenses/`, from `app/packaging/vlc-licenses/`). The Homebrew Channel registration points at the
-original repository, so the fork's releases do not reach the channel.
+(the tag, the kit's pinned commit, VLC's tag, VLC's contrib tarballs) and `make full-sources`
+fetches all of it. The package names that page as its source (`licenses/SOURCE.txt`,
+`VPLAYER_SOURCE_URL` in `app/CMakeLists.txt`) and carries VLC's licence texts (`vlc-licenses/`,
+from `app/packaging/vlc-licenses/`).
 
 ## Licence
 
