@@ -19,6 +19,7 @@
 #include "pages.hpp"
 #include "player/hw_playback.hpp"
 #include "player/player_screen.hpp"
+#include "ui/nav_rail.hpp"
 #include "ui/theme.hpp"
 #include "vlc_dialogs.hpp"
 #include "vlc_engine.hpp"
@@ -152,65 +153,77 @@ struct EngineResult {
 constexpr const char *kSecretsKey = "com.sostk.vplayer.secrets.v1";
 constexpr const char *kSubtitlesAccount = "opensubtitles.account";
 
-// The top bar: Left and Right move along `order` (the tabs, search, settings) instead of falling back
-// to geometry, which from the search button went down into the page.
-class TopBar : public Row {
+// The rail's items: Search, then the sections in Tab order, then Settings at the bottom.
+constexpr int kRailSearch = 0;
+constexpr int rail_index(Tab t) { return static_cast<int>(t) + 1; }
+
+// The pages' side of the main screen. Left goes to the rail when nothing focusable lies to the left of
+// the focused view on its row: the focus manager would otherwise slide diagonally to something on
+// another row (from Home's Resume button down to a source card).
+class PageStack : public View {
  public:
-    using Row::Row;
-    std::vector<View *> order;
-    bool on_action(Ui &ui, const wnk::input::ActionEvent &e) override {
-        const bool left = e.action == wnk::input::Action::Left, right = e.action == wnk::input::Action::Right;
-        if (!left && !right) return Row::on_action(ui, e);
-        const auto it = std::find(order.begin(), order.end(), ui.focused());
-        if (it == order.end()) return Row::on_action(ui, e);
-        const auto at = static_cast<size_t>(it - order.begin());
-        if ((left && at == 0) || (right && at + 1 == order.size())) return true;  // the ends stay put
-        if (e.phase == wnk::input::Phase::Release) return true;
-        ui.focus(order[left ? at - 1 : at + 1]);
+    std::function<void(Ui &)> to_rail;
+
+    bool on_action(Ui &ui, const input::ActionEvent &e) override {
+        if (e.action != input::Action::Left || e.phase == input::Phase::Release || !to_rail) return View::on_action(ui, e);
+        View *f = ui.focused();
+        if (f == nullptr || !ui.has_focus_within(this) || has_left_of(*this, f->screen_rect())) return View::on_action(ui, e);
+        to_rail(ui);
         return true;
+    }
+
+ private:
+    static bool has_left_of(View &v, const wnk::Rect &r) {
+        for (const auto &c : v.children()) {
+            if (!c->visible()) continue;
+            if (c->focusable() && c->enabled()) {
+                const wnk::Rect o = c->screen_rect();
+                if (o.x + o.w <= r.x + 1 && o.y < r.y + r.h && o.y + o.h > r.y) return true;
+            }
+            if (has_left_of(*c, r)) return true;
+        }
+        return false;
     }
 };
 
 class MainScreen : public Screen {
  public:
     MainScreen(vplayer::Services &services, std::function<void(Ui &)> on_settings, std::function<void(Ui &)> on_search)
-        : Screen("main"), s_(services), open_search_(std::move(on_search)) {
-        auto &col = add<Column>(40);
-        col_ = &col;
-        col.set_padding(Insets{vui::metric::screen_x, vui::metric::screen_y, vui::metric::screen_x, vui::metric::screen_y});
+        : Screen("main"), s_(services), open_search_(std::move(on_search)), open_settings_(std::move(on_settings)) {
+        auto &row = add<Row>(0);
+        col_ = &row;
+        row.set_width(Dim::fill());
+        row.set_height(Dim::fill());
 
-        // ---- top bar ----
-        auto &bar = col.add<TopBar>(40);
-        bar.set_height(Dim::fixed(vui::metric::top_bar_h));
-        auto &brand = bar.add<Row>(14);
-        brand.set_align(Align::Start, Align::Center);
-        auto &mark = brand.add<ImageView>(vui::icon("logo-pylon"));  // the app icon's mark
-        mark.set_size(44, 44);
-        mark.set_fit(ImageFit::Contain);
-        mark.set_align(Align::Start, Align::Center);
-        auto &word = brand.add<Label>("Pylon");
-        word.set_font_size(28);
-        word.set_bold(true);
-        word.set_align(Align::Start, Align::Center);
+        // ---- the navigation rail ----
+        std::vector<vui::NavRail::Item> items = {
+            {"search", tr("Search"), "nav.search"},     {"home", tr("Home"), "nav.home"},
+            {"music", tr("Music"), "nav.music"},        {"browse", tr("Browse"), "nav.browse"},
+            {"network", tr("Network"), "nav.network"},  {"playlists", tr("Playlists"), "nav.playlists"},
+        };
+        rail_ = &row.add<vui::NavRail>(
+            std::move(items), vui::NavRail::Item{"settings", tr("Settings"), "nav.settings"},
+            [this](Ui &ui, int i) {
+                if (i == kRailSearch) {
+                    open_search_(ui);
+                } else if (i == rail_->count() - 1) {
+                    open_settings_(ui);
+                } else {
+                    go(ui, static_cast<Tab>(i - 1));
+                }
+            },
+            [this](Ui &ui) { pages_[static_cast<size_t>(current_)]->focus_main(ui); });
 
-        tabs_ = &bar.add<vui::PillTabs>(std::vector<std::string>{tr("Video"), tr("Music"), tr("Browse"), tr("Network"), tr("Playlists")},
-                                        [this](Ui &ui, int i) { show(ui, static_cast<Tab>(i)); });
-        tabs_->set_align(Align::Start, Align::Center);
-        bar.add<View>().set_width(Dim::fill());
-        auto &actions = bar.add<Row>(16);
-        actions.set_align(Align::End, Align::Center);
-        actions.add<vui::IconButton>(vui::icon("search"), tr("Search"),
-                                     [this](Ui &ui) { open_search_(ui); }).name = "top.search";
-        auto &settings_btn = actions.add<vui::IconButton>(vui::icon("settings"), tr("Settings"), std::move(on_settings));
-        settings_btn.name = "top.settings";
-        // Left and Right go along the bar (tabs, then search and settings), not down into the page.
-        for (int i = 0; i < 5; ++i) bar.order.push_back(&tabs_->tab(i));
-        bar.order.push_back(actions.children()[0].get());
-        bar.order.push_back(&settings_btn);
-
-        // ---- pages ----
-        auto &stack = col.add<View>();
+        // ---- pages, beside it ----
+        auto &stack = row.add<PageStack>();
+        stack.to_rail = [this](Ui &ui) { ui.focus(&rail_->item(rail_index(current_))); };
+        stack_ = &stack;
+        // Arrows stay in the page (Down past its last row never drops into the rail); Left at its left
+        // edge goes to the rail (on_unhandled).
+        stack.set_focus_scope(true, true);
+        stack.set_width(Dim::fill());
         stack.set_height(Dim::fill());
+        stack.set_padding(Insets{64, vui::metric::screen_y, vui::metric::screen_x, 0});
         pages_[static_cast<size_t>(Tab::Video)] = &stack.add<vplayer::HomePage>(s_);
         pages_[static_cast<size_t>(Tab::Music)] = &stack.add<vplayer::MusicPage>(s_);
         browse_ = &stack.add<vplayer::BrowsePage>(s_);
@@ -220,6 +233,7 @@ class MainScreen : public Screen {
         playlists_ = &stack.add<vplayer::PlaylistsPage>(s_);
         pages_[static_cast<size_t>(Tab::Playlists)] = playlists_;
         for (size_t i = 0; i < pages_.size(); ++i) pages_[i]->set_visible(i == 0);
+        rail_->set_current(rail_index(Tab::Video));
 
         // The clock, in a corner: above the top bar or below the page (Settings → Clock; off until
         // the settings say).
@@ -276,19 +290,26 @@ class MainScreen : public Screen {
     void show(Ui &ui, Tab tab) {
         const auto index = static_cast<size_t>(tab);
         if (index >= pages_.size()) return;
-        tabs_->set_selected(static_cast<int>(tab));
+        rail_->set_current(rail_index(tab));
         for (size_t i = 0; i < pages_.size(); ++i) pages_[i]->set_visible(i == index);
         current_ = tab;
         pages_[index]->on_shown(ui);
     }
 
-    // Focus inside the current page (its first focusable, or what it focused last). The tab is
-    // focused first for an instant: the tab bar is a focus scope that returns to the tab it last
-    // held, and that has to be the selected one, or Up from the page would land on another tab
-    // (and moving onto a tab selects it).
+    // Focus inside the current page (its first focusable, or what it focused last). The rail's
+    // current item is focused first for an instant: the rail is a focus scope that returns to the item
+    // it last held, so Left from the page comes back to the section shown.
     void focus_page(Ui &ui) {
-        ui.focus(&tabs_->tab(static_cast<int>(current_)));
-        ui.focus_within(pages_[static_cast<size_t>(current_)]);
+        ui.focus(&rail_->item(rail_index(current_)));
+        pages_[static_cast<size_t>(current_)]->focus_main(ui);
+    }
+
+    // An action nothing took (the app's on_action): Left at the page's left edge moves to the rail's
+    // current section.
+    bool on_unhandled(Ui &ui, const input::ActionEvent &e) {
+        if (e.action != input::Action::Left || !ui.has_focus_within(stack_)) return false;
+        if (e.phase != input::Phase::Release) ui.focus(&rail_->item(rail_index(current_)));
+        return true;
     }
 
     // Shows a tab and moves focus into its page.
@@ -299,7 +320,7 @@ class MainScreen : public Screen {
 
     void browse_to(Ui &ui, const std::string &folder) {
         show(ui, Tab::Browse);
-        ui.focus(&tabs_->tab(static_cast<int>(Tab::Browse)));  // until the listing arrives and takes it
+        ui.focus(&rail_->item(rail_index(Tab::Browse)));  // until the listing arrives and takes it
         browse_->open(ui, folder, {}, true);
     }
 
@@ -310,7 +331,7 @@ class MainScreen : public Screen {
         if (e.action == input::Action::Back && current_ != Tab::Video) {
             if (e.phase == input::Phase::Press) {
                 show(ui, Tab::Video);
-                ui.focus(&tabs_->tab(0));
+                ui.focus(&rail_->item(rail_index(Tab::Video)));
             }
             return true;
         }
@@ -332,22 +353,28 @@ class MainScreen : public Screen {
 
  private:
     vplayer::Services &s_;
-    Column *col_ = nullptr;
+    Row *col_ = nullptr;
     vui::SplashCover *cover_ = nullptr;
     vui::ScreenClock *clock_ = nullptr;
     bool refocus_ = false;
-    vui::PillTabs *tabs_ = nullptr;
+    vui::NavRail *rail_ = nullptr;
+    View *stack_ = nullptr;
     std::array<vplayer::Page *, static_cast<size_t>(Tab::Count)> pages_{};
     vplayer::BrowsePage *browse_ = nullptr;
     vplayer::NetworkPage *network_ = nullptr;
     vplayer::PlaylistsPage *playlists_ = nullptr;
     std::function<void(Ui &)> open_search_;
+    std::function<void(Ui &)> open_settings_;
     Tab current_ = Tab::Video;
     uint32_t last_back_ = 0;  // the first Back at the root (the second within kDoubleBackMs quits)
 };
 
 class App : public wnk::app::Delegate {
  public:
+    bool on_action(wnk::app::Context &ctx, const input::ActionEvent &e) override {
+        return main_ != nullptr && main_->on_unhandled(ctx.ui(), e);
+    }
+
     void on_start(wnk::app::Context &ctx) override {
         vui::set_icon_dir(themed_icon_dir(ctx.launch().app_dir, ctx.launch().app_id));
         auto &ui = ctx.ui();
@@ -414,7 +441,7 @@ class App : public wnk::app::Delegate {
             [this](Ui &u) { nav_->push(u, std::make_unique<vplayer::SearchScreen>(services_)); });
         main_ = main.get();
         nav_->push(ui, std::move(main));
-        main_->focus_page(ui);  // start on the hero card, not the first thing in the top bar
+        main_->focus_page(ui);  // start in the page (Resume, or the first source), not in the rail
         apply_launch_params(ctx, ctx.launch().params_json);
 
         const std::string app_dir = ctx.launch().app_dir;
