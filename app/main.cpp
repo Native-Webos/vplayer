@@ -997,8 +997,8 @@ int main(int argc, char **argv) {
     config.theme = vplayer::ui::make_theme();
     config.storage = true;
     config.http = true;     // IPTV and playlist addresses, channel logos  // saved servers and addresses, resume points (DB8 on the TV)
-    config.font_regular = "fonts/Inter-Regular.ttf";
-    config.font_bold = "fonts/Inter-SemiBold.ttf";
+    config.font_regular = "fonts/Inter-SemiBold.ttf";
+    config.font_bold = "fonts/Inter-ExtraBold.ttf";
     config.double_back_exit = false;  // MainScreen asks for the second Back itself, in the app's language
     return wnk::app::run(argc, argv, config, [] { return std::make_unique<App>(); });
 }

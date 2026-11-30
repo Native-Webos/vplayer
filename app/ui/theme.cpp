@@ -24,6 +24,8 @@ namespace {
 const Palette *g_palette = nullptr;
 
 Color rgba(uint32_t rgb, uint32_t alpha = 0xFF) { return Color::hex((rgb << 8) | (alpha & 0xFF)); }
+// Text and marks on a solid white focus.
+const Color kInk = Color::hex(0x0B0B0FFF), kInkSoft = Color::hex(0x3A3A46FF);
 }  // namespace
 
 void set_palette(const std::string &id) {
@@ -39,14 +41,15 @@ void set_palette(const std::string &id) {
     col::text_disabled = rgba(kTextDisabled);
     col::accent = rgba(p.accent);
     col::on_accent = rgba(p.on_accent);
-    col::chip = rgba(p.background, 0xC0);
-    col::scrim = rgba(mix_rgb(p.background, 0x000000, 0.5f), 0xB8);
-    col::crumb = rgba(mix_rgb(kText, p.surface, 0.09f));
+    // Everything opaque: no see-through panels over video or pictures.
+    col::chip = rgba(p.background);
+    col::scrim = rgba(mix_rgb(p.background, 0x000000, 0.5f));  // behind dialogs: solid, not dimmed see-through
+    col::crumb = rgba(p.raised_focused);
     col::accent_tint = rgba(mix_rgb(p.accent, p.background, 0.2f));
-    col::over_thumb = rgba(mix_rgb(p.background, p.surface, 0.5f), 0xD0);
-    col::panel = rgba(p.panel, 0xD9);
-    col::sheet = rgba(p.panel, 0xEB);
-    col::panel_mark = rgba(p.panel, 0xE6);
+    col::over_thumb = rgba(p.background);
+    col::panel = rgba(p.panel);
+    col::sheet = rgba(p.surface);
+    col::panel_mark = rgba(p.panel);
 }
 
 const Palette &palette() { return g_palette != nullptr ? *g_palette : palettes().front(); }
@@ -63,13 +66,17 @@ Theme make_theme() {
     t.accent = col::accent;
     t.focus_ring = Color::hex(0xFFFFFFFF);  // white ring, as in the mockups
     t.scrim = col::scrim;
-    t.placeholder = col::raised;
-    t.radius = 20;
-    t.ring_width = 4;
-    t.ring_gap = 6;
-    t.text_size = 24;
-    t.small_size = 19;
-    t.title_size = 40;
+    t.toast = col::raised_focused;  // toasts: a solid pill
+    t.toast_text = col::text;
+    t.toast_bottom = 440;  // above the player's control band, never over its buttons
+    t.focus_fill = true;  // form rows (Settings, the player panel): solid white when focused, as lists are
+    t.placeholder = Color::hex(0x44444FFF);  // slider tracks and switches that are off: visible on a row
+    t.radius = 22;
+    t.ring_width = 6;
+    t.ring_gap = 5;
+    t.text_size = 28;
+    t.small_size = 24;
+    t.title_size = 48;
     return t;
 }
 
@@ -185,6 +192,81 @@ void PillTabs::select(Ui &ui, int index) {
     if (on_select_) on_select_(ui, index);
 }
 
+// ---- SideTabs ---------------------------------------------------------------------------------------
+
+class SideTabs::Tab : public View {
+ public:
+    Tab(std::string text, std::function<void(Ui &)> on_pick) : text_(std::move(text)), on_pick_(std::move(on_pick)) {
+        set_height(Dim::fixed(76));
+        set_width(Dim::fill());
+        set_focusable(true);
+        set_focus_ring(false);  // the white fill is the focus
+        accessible_label = text_;
+    }
+    bool selected = false;
+
+    bool on_action(Ui &ui, const input::ActionEvent &e) override {
+        if (e.action != input::Action::Confirm) return false;
+        if (e.phase == input::Phase::Press) on_pick_(ui);
+        return true;
+    }
+
+ protected:
+    void on_focus_changed(Ui &ui, bool focused) override {
+        focused_ = focused;
+        if (focused && ui.focus_source() != FocusSource::Pointer) on_pick_(ui);
+    }
+    void draw(Ui &ui) override {
+        render::Renderer &r = ui.renderer();
+        const Rect f = frame();
+        render::TextStyle st;
+        st.font = ui.theme().bold;
+        st.size = 28;
+        if (focused_) {
+            r.fill_rect(f, ui.fade(col::text), 20);
+            st.color = kInk;
+        } else if (selected) {
+            r.fill_rect(f, ui.fade(col::raised_focused), 20);
+            r.fill_rect({f.x, f.y + 14, 6, f.h - 28}, ui.fade(col::accent), 3);
+            st.color = col::text;
+        } else {
+            st.color = col::text_soft;
+        }
+        st.color = ui.fade(st.color);
+        r.draw_text(st, {f.x + 26, f.y + (f.h - r.line_height(st)) / 2 + r.ascent(st)}, text_);
+    }
+
+ private:
+    std::string text_;
+    std::function<void(Ui &)> on_pick_;
+    bool focused_ = false;
+};
+
+SideTabs::SideTabs(std::vector<std::string> titles, Handler on_select) : Column(10), on_select_(std::move(on_select)) {
+    set_focus_scope(false, true);
+    for (size_t i = 0; i < titles.size(); ++i) {
+        const int index = static_cast<int>(i);
+        auto &t = add<Tab>(titles[i], [this, index](Ui &ui) { select(ui, index); });
+        t.name = "tab." + titles[i];
+        tabs_.push_back(&t);
+    }
+    if (!tabs_.empty()) tabs_[0]->selected = true;
+}
+
+View &SideTabs::tab(int index) { return *tabs_.at(static_cast<size_t>(index)); }
+
+void SideTabs::set_selected(int index) {
+    if (index < 0 || index >= static_cast<int>(tabs_.size())) return;
+    for (size_t i = 0; i < tabs_.size(); ++i) tabs_[i]->selected = static_cast<int>(i) == index;
+    selected_ = index;
+}
+
+void SideTabs::select(Ui &ui, int index) {
+    if (index == selected_) return;
+    set_selected(index);
+    if (on_select_) on_select_(ui, index);
+}
+
 // ---- IconButton -------------------------------------------------------------------------------------
 
 IconButton::IconButton(std::string icon_url, std::string label, ClickHandler on_click, float size)
@@ -259,7 +341,7 @@ Tile::Tile(const TileSpec &spec) : Column(12), title_(spec.title), subtitle_(spe
         track.set_width(Dim::fill());
         track.set_height(Dim::fixed(6));
         track.set_align(Align::Stretch, Align::End);
-        track.set_background(Color::hex(0xFFFFFF40), 3);
+        track.set_background(Color::hex(0x3A3A48FF), 3);
         track.add<View>().set_width(Dim::fill(std::max(p, 0.001f))).set_height(Dim::fill()).set_background(col::accent, 3);
         track.add<View>().set_width(Dim::fill(std::max(1 - p, 0.001f)));
     }
@@ -272,10 +354,11 @@ Tile::Tile(const TileSpec &spec) : Column(12), title_(spec.title), subtitle_(spe
     auto &text = add<Column>(4);
     auto &t = text.add<Label>(spec.title);
     t.set_bold(true);
-    t.set_font_size(21);
+    t.set_font_size(26);
     auto &s = text.add<Label>(spec.subtitle);
-    s.set_font_size(17);
+    s.set_font_size(21);
     s.set_muted(true);
+    s.set_max_lines(2);  // a longer line ("SMB, NFS, FTP, SFTP or WebDAV by address") wraps, not cut
 }
 
 Rect Tile::focus_bounds() const { return thumb_->frame(); }
@@ -305,14 +388,14 @@ HeroCard::HeroCard(std::string icon_url, std::string kicker, std::string title, 
     text.set_align(Align::Stretch, compact ? Align::Center : Align::End);
     if (compact) text.set_padding(Insets{0, 0, 72, 0});  // clear of the icon
     kicker_ = &text.add<Label>(std::move(kicker));
-    kicker_->set_font_size(compact ? 16 : 18);
+    kicker_->set_font_size(compact ? 19 : 24);
     kicker_->set_bold(true);
     kicker_->set_color(col::accent);
     title_ = &text.add<Label>(std::move(title));
     title_->set_font_size(title_size);
     title_->set_bold(true);
     detail_ = &text.add<Label>(std::move(detail));
-    detail_->set_font_size(compact ? 19 : 20);
+    detail_->set_font_size(compact ? 23 : 27);
     detail_->set_color(col::text_soft);
     if (!compact) detail_->set_max_lines(2);  // the hero's longer notes (a drive the TV did not share)
 }
@@ -334,18 +417,140 @@ bool HeroCard::on_action(Ui &ui, const input::ActionEvent &e) {
     return true;
 }
 
+// ---- page header ------------------------------------------------------------------------------------
+
+PageHeader add_page_header(View &parent) {
+    PageHeader h;
+    h.crumbs = &parent.add<Row>(16);
+    h.crumbs->set_height(Dim::fixed(metric::top_bar_h));
+    h.crumbs->set_width(Dim::fill());
+    h.tools = &parent.add<Row>(20);
+    h.tools->set_height(Dim::fixed(72));
+    h.count = &h.tools->add<Label>("");
+    h.count->set_font_size(28);
+    h.count->set_color(col::muted);
+    h.count->set_align(Align::Start, Align::Center);
+    h.tools->add<View>().set_width(Dim::fill());
+    return h;
+}
+
+void add_crumb(Row &crumbs, const std::string &text, bool last) {
+    auto &l = crumbs.add<Label>(text);
+    l.set_font_size(last ? 52 : 30);
+    l.set_bold(true);
+    l.set_color(last ? col::text : col::muted);
+    l.set_align(Align::Start, Align::Center);
+}
+
+void add_crumb_chevron(Row &crumbs) {
+    auto &c = crumbs.add<ImageView>(icon("chevron-right"));
+    c.set_size(28, 28);
+    c.set_fit(ImageFit::Contain);
+    c.set_align(Align::Start, Align::Center);
+}
+
+// ---- PillButton -------------------------------------------------------------------------------------
+
+
+PillButton::PillButton(std::string icon_name, std::string label, ClickHandler on_click, float height)
+    : Row(14), icon_(std::move(icon_name)), text_(std::move(label)), on_click_(std::move(on_click)), radius_(height / 2) {
+    set_height(Dim::fixed(height));
+    set_padding(Insets::xy(height * 0.45f, 0));
+    set_background(col::raised, radius_);
+    set_focusable(true);
+    set_focus_ring(false);
+    if (!icon_.empty()) {
+        img_ = &add<ImageView>(icon(("btn-" + icon_).c_str()));
+        img_->set_fit(ImageFit::Contain);
+        img_->set_size(height * 0.4f, height * 0.4f);
+        img_->set_align(Align::Start, Align::Center);
+    }
+    label_ = &add<Label>(text_);
+    label_->set_font_size(height * 0.37f);
+    label_->set_bold(true);
+    label_->set_color(col::text);
+    label_->set_align(Align::Start, Align::Center);
+}
+
+bool PillButton::on_action(Ui &ui, const input::ActionEvent &e) {
+    if (e.action != input::Action::Confirm || !on_click_) return false;
+    if (e.phase == input::Phase::Press) {
+        ClickHandler h = on_click_;
+        h(ui);
+    }
+    return true;
+}
+
+void PillButton::on_focus_changed(Ui &, bool focused) {
+    set_background(focused ? col::text : col::raised, radius_);
+    label_->set_color(focused ? kInk : col::text);
+    if (img_ != nullptr) img_->set_url(icon(("btn-" + icon_ + (focused ? "-dark" : "")).c_str()));
+}
+
+// ---- SourceCard -------------------------------------------------------------------------------------
+
+SourceCard::SourceCard(std::string icon_url, std::string title, std::string detail, ClickHandler on_click)
+    : Row(28), on_click_(std::move(on_click)) {
+    set_focusable(true);
+    set_focus_ring(false);
+    set_background(col::surface, 28);
+    set_padding(Insets::xy(32, 0));
+    auto &box = add<View>();
+    box.set_size(84, 84);
+    box.set_background(col::accent_tint, 22);
+    box.set_align(Align::Start, Align::Center);
+    auto &img = box.add<ImageView>(std::move(icon_url));
+    img.set_fit(ImageFit::Contain);
+    img.set_size(46, 46);
+    img.set_align(Align::Center, Align::Center);
+    auto &text = add<Column>(6);
+    text.set_width(Dim::fill());
+    text.set_align(Align::Stretch, Align::Center);
+    title_ = &text.add<Label>(std::move(title));
+    title_->set_font_size(32);
+    title_->set_bold(true);
+    title_->set_color(col::text);
+    detail_ = &text.add<Label>(std::move(detail));
+    detail_->set_font_size(23);
+    detail_->set_color(col::muted);
+    detail_->set_max_lines(2);
+}
+
+void SourceCard::set_texts(const std::string &title, const std::string &detail) {
+    title_->set_text(title);
+    detail_->set_text(detail);
+}
+
+std::string SourceCard::accessible_text() const { return title_->text() + ". " + detail_->text(); }
+
+bool SourceCard::on_action(Ui &ui, const input::ActionEvent &e) {
+    if (e.action != input::Action::Confirm || !on_click_) return false;
+    if (e.phase == input::Phase::Press) {
+        ClickHandler h = on_click_;
+        h(ui);
+    }
+    return true;
+}
+
+void SourceCard::on_focus_changed(Ui &, bool focused) {
+    set_background(focused ? col::text : col::surface, 28);
+    title_->set_color(focused ? kInk : col::text);
+    detail_->set_color(focused ? kInkSoft : col::muted);
+}
+
 // ---- ListRow ----------------------------------------------------------------------------------------
 
 namespace {
-constexpr float kRowThumbW = 150, kRowThumbH = 84, kRowRadius = 18;
+constexpr float kRowThumbW = 150, kRowThumbH = 84, kRowRadius = 22;
 }  // namespace
 
 ListRow::ListRow(const TileSpec &spec)
-    : Row(24), title_(spec.title), subtitle_(spec.subtitle), meta_(spec.meta.empty() ? spec.corner : spec.meta) {
+    : Row(28), title_(spec.title), subtitle_(spec.subtitle), meta_(spec.meta.empty() ? spec.corner : spec.meta) {
+    // Focus is the whole row in solid white with dark text (no ring): seen at once from the sofa.
     set_focusable(true);
-    set_focus_ring(true, kRowRadius);
+    set_focus_ring(false);
     set_background(col::surface, kRowRadius);
-    set_padding(Insets{6, 6, 20, 6});
+    set_padding(Insets{10, 10, 32, 10});
 
     auto &thumb = add<View>();
     thumb.set_size(kRowThumbW, kRowThumbH);
@@ -376,7 +581,7 @@ ListRow::ListRow(const TileSpec &spec)
         track.set_width(Dim::fill());
         track.set_height(Dim::fixed(5));
         track.set_align(Align::Stretch, Align::End);
-        track.set_background(Color::hex(0xFFFFFF40), 2);
+        track.set_background(Color::hex(0x3A3A48FF), 2);
         track.add<View>().set_width(Dim::fill(std::max(p, 0.001f))).set_height(Dim::fill()).set_background(col::accent, 2);
         track.add<View>().set_width(Dim::fill(std::max(1 - p, 0.001f)));
     }
@@ -386,23 +591,28 @@ ListRow::ListRow(const TileSpec &spec)
     text.set_align(Align::Stretch, Align::Center);
     auto &t = text.add<Label>(spec.title);
     t.set_bold(true);
-    t.set_font_size(22);
+    t.set_font_size(30);
+    title_label_ = &t;
     auto &line = text.add<Row>(10);
     if (!spec.badge.empty()) {
-        auto &b = line.add<Chip>(spec.badge, col::raised, 14);
+        auto &b = line.add<Chip>(spec.badge, col::raised, 17);
         b.set_align(Align::Start, Align::Center);
+        badge_ = &b;
     }
     auto &sub = line.add<Label>(spec.subtitle);
-    sub.set_font_size(18);
-    sub.set_muted(true);
+    sub.set_font_size(22);
+    sub.set_color(col::muted);
     sub.set_width(Dim::fill());
     sub.set_align(Align::Start, Align::Center);
+    sub_label_ = &sub;
 
     if (!meta_.empty()) {
         auto &m = add<Label>(meta_);
-        m.set_font_size(19);
-        m.set_muted(true);
+        m.set_font_size(24);
+        m.set_bold(true);
+        m.set_color(col::text_soft);
         m.set_align(Align::End, Align::Center);
+        meta_label_ = &m;
     }
     if (spec.on_menu) {
         auto &more = add<IconButton>(icon("more"), tr("Options"), spec.on_menu, 44);
@@ -411,7 +621,17 @@ ListRow::ListRow(const TileSpec &spec)
     }
 }
 
-void ListRow::on_focus_changed(Ui &, bool focused) { set_background(focused ? col::raised_focused : col::surface, kRowRadius); }
+void ListRow::on_focus_changed(Ui &, bool focused) {
+    const Color ink = kInk, ink_soft = kInkSoft;
+    set_background(focused ? col::text : col::surface, kRowRadius);
+    if (title_label_ != nullptr) title_label_->set_color(focused ? ink : col::text);
+    if (sub_label_ != nullptr) sub_label_->set_color(focused ? ink_soft : col::muted);
+    if (meta_label_ != nullptr) meta_label_->set_color(focused ? ink : col::text_soft);
+    if (badge_ != nullptr) {
+        badge_->set_background(focused ? ink : col::raised, 17 * 0.5f);
+        badge_->set_color(col::text);
+    }
+}
 
 // ---- ItemsView --------------------------------------------------------------------------------------
 
@@ -426,7 +646,7 @@ ItemsView::ItemsView(const std::string &prefix) {
             if (on_menu) on_menu(ui, i);
         };
     };
-    grid_ = &add<MenuGrid>(Axis::Vertical, 5, Size{metric::tile_w, metric::tile_h}, metric::tile_gap);
+    grid_ = &add<MenuGrid>(Axis::Vertical, metric::grid_columns, Size{metric::tile_w, metric::tile_h}, metric::tile_gap);
     grid_->name = prefix + ".grid";
     make(grid_);
     list_ = &add<MenuGrid>(Axis::Vertical, 1, Size{metric::list_w, metric::list_row_h}, 12);
@@ -485,21 +705,23 @@ namespace {
 const char *const kSortWords[] = {"name", "newest", "oldest"};
 }
 
-// A round-ended button: the sort icon and the current order's name.
+// A round-ended button: the sort icon and the current order's name. Focus: solid white.
 class ViewControls::SortButton : public Row {
  public:
-    SortButton(std::function<void(Ui &)> on_click) : Row(10), on_click_(std::move(on_click)) {
-        set_height(Dim::fixed(56));
-        set_padding(Insets::xy(22, 0));
-        set_background(col::surface, 28);
+    SortButton(std::function<void(Ui &)> on_click) : Row(14), on_click_(std::move(on_click)) {
+        set_height(Dim::fixed(72));
+        set_padding(Insets::xy(30, 0));
+        set_background(col::raised, 22);
         set_focusable(true);
-        set_focus_ring(true, 28);
-        auto &img = add<ImageView>(icon("sort"));
-        img.set_fit(ImageFit::Contain);
-        img.set_size(24, 24);
-        img.set_align(Align::Start, Align::Center);
-        label_ = &add<Chip>("", Color::hex(0x00000000), 20, true);
-        label_->set_padding(Insets::all(0));
+        set_focus_ring(false);
+        img_ = &add<ImageView>(icon("sort"));
+        img_->set_fit(ImageFit::Contain);
+        img_->set_size(30, 30);
+        img_->set_align(Align::Start, Align::Center);
+        label_ = &add<Label>("");
+        label_->set_font_size(28);
+        label_->set_bold(true);
+        label_->set_color(col::text);
         label_->set_align(Align::Start, Align::Center);
     }
     void set_text(const std::string &t) {
@@ -512,27 +734,92 @@ class ViewControls::SortButton : public Row {
         return true;
     }
 
+ protected:
+    void on_focus_changed(Ui &, bool focused) override {
+        set_background(focused ? col::text : col::raised, 22);
+        label_->set_color(focused ? kInk : col::text);
+    }
+
  private:
     std::function<void(Ui &)> on_click_;
-    Chip *label_ = nullptr;
+    ImageView *img_ = nullptr;
+    Label *label_ = nullptr;
+};
+
+// One half of the List | Grid switch: the chosen one in the accent; focus is solid white.
+class ViewControls::Segment : public View {
+ public:
+    Segment(std::string text, std::function<void(Ui &)> on_pick) : text_(std::move(text)), on_pick_(std::move(on_pick)) {
+        set_focusable(true);
+        set_focus_ring(false);
+        accessible_label = text_;
+    }
+    bool chosen = false;
+    bool on_action(Ui &ui, const input::ActionEvent &e) override {
+        if (e.action != input::Action::Confirm) return false;
+        if (e.phase == input::Phase::Press) on_pick_(ui);
+        return true;
+    }
+
+ protected:
+    static constexpr float kH = 60, kPadX = 28, kSize = 26;
+    render::TextStyle style(const Ui &ui) const {
+        render::TextStyle st;
+        st.font = ui.theme().bold;
+        st.size = kSize;
+        return st;
+    }
+    Size measure_content(Ui &ui, Size) override { return {ui.renderer().measure_text(style(ui), text_) + 2 * kPadX, kH}; }
+    void on_focus_changed(Ui &, bool focused) override { focused_ = focused; }
+    void draw(Ui &ui) override {
+        render::Renderer &r = ui.renderer();
+        const Rect f = frame();
+        render::TextStyle st = style(ui);
+        if (focused_) {
+            r.fill_rect(f, ui.fade(col::text), 16);
+            st.color = kInk;
+        } else if (chosen) {
+            r.fill_rect(f, ui.fade(col::accent), 16);
+            st.color = col::on_accent;
+        } else {
+            st.color = col::text_soft;
+        }
+        st.color = ui.fade(st.color);
+        const float w = r.measure_text(st, text_);
+        r.draw_text(st, {f.x + (f.w - w) / 2, f.y + (f.h - r.line_height(st)) / 2 + r.ascent(st)}, text_);
+    }
+
+ private:
+    std::string text_;
+    std::function<void(Ui &)> on_pick_;
+    bool focused_ = false;
 };
 
 ViewControls::ViewControls(std::string key, Handler on_change, std::vector<std::string> sort_names)
-    : Row(12), key_(std::move(key)), on_change_(std::move(on_change)), names_(std::move(sort_names)) {
+    : Row(16), key_(std::move(key)), on_change_(std::move(on_change)), names_(std::move(sort_names)) {
     if (names_.size() < 3) names_ = {tr("Name"), tr("Newest"), tr("Oldest")};
     set_align(Align::End, Align::Center);
     sort_btn_ = &add<SortButton>([this](Ui &ui) { cycle_sort(ui); });
     sort_btn_->set_align(Align::Start, Align::Center);
     sort_btn_->name = key_ + ".sort";
-    view_btn_ = &add<IconButton>(icon("list"), tr("List view"), [this](Ui &ui) { toggle_view(ui); }, 56);
-    view_btn_->set_align(Align::Start, Align::Center);
-    view_btn_->name = key_ + ".view";
+    auto &seg = add<Row>(6);
+    seg.set_padding(Insets::all(6));
+    seg.set_background(col::raised, 22);
+    seg.set_align(Align::Start, Align::Center);
+    list_seg_ = &seg.add<Segment>(tr("List"), [this](Ui &ui) {
+        if (!list_) toggle_view(ui);
+    });
+    list_seg_->name = key_ + ".view.list";
+    grid_seg_ = &seg.add<Segment>(tr("Grid"), [this](Ui &ui) {
+        if (list_) toggle_view(ui);
+    });
+    grid_seg_->name = key_ + ".view";
     refresh();
 }
 
 void ViewControls::refresh() {
-    view_btn_->set_icon(icon(list_ ? "grid" : "list"));
-    view_btn_->set_label(list_ ? tr("Grid view") : tr("List view"));
+    list_seg_->chosen = list_;
+    grid_seg_->chosen = !list_;
     sort_btn_->set_text(names_[static_cast<size_t>(sort_)]);
     sort_btn_->set_visible(dates_);
 }
@@ -545,9 +832,9 @@ void ViewControls::set_state(bool list, SortMode sort) {
 
 void ViewControls::set_dates_available(bool on) {
     if (on == dates_) return;
-    // The sort button going away while it has focus: the view button takes it.
+    // The sort button going away while it has focus: the view switch takes it.
     if (!on) {
-        if (Ui *u = ui(); u != nullptr && u->is_focused(sort_btn_)) u->focus(view_btn_);
+        if (Ui *u = ui(); u != nullptr && u->is_focused(sort_btn_)) u->focus(list_ ? list_seg_ : grid_seg_);
     }
     dates_ = on;
     refresh();
@@ -685,9 +972,17 @@ void ScreenClock::draw(Ui &ui) {
     const float cap_h = ts.size * 0.727f;
     // From the screen's corner, whatever padding the screen holding it has.
     const Rect a = ui.root().frame();
-    const float baseline = a.y + ui_clock_baseline(look_.bottom, look_.margin_y, cap_h, a.h);
+    float baseline = a.y + ui_clock_baseline(look_.bottom, look_.margin_y, cap_h, a.h);
     const float mx = static_cast<float>(std::clamp(look_.margin_x, kUiClockMinMargin, 200));
-    const float x = look_.right ? a.x + a.w - mx - r.measure_text(ts, text_) : a.x + mx;
+    float x = look_.right ? a.x + a.w - mx - r.measure_text(ts, text_) : a.x + mx;
+    if (look_.right && !look_.bottom) {
+        // Top right (the default): on the pages' title row, inside the safe margins; the distances
+        // chosen in Settings move it further in from there.
+        const float extra_x = mx - kUiClockMinMargin;
+        const float extra_y = static_cast<float>(std::clamp(look_.margin_y, kUiClockMinMargin, 200) - kUiClockMinMargin);
+        baseline = a.y + metric::screen_y + (metric::top_bar_h + cap_h) / 2 + extra_y;
+        x = a.x + a.w - metric::screen_x - extra_x - r.measure_text(ts, text_);
+    }
     r.draw_text(ts, {x, baseline}, text_);
 }
 
