@@ -92,7 +92,9 @@ class Page : public wnk::ui::View {
     ui::ItemsView *main_items_ = nullptr;  // set by pages with a header above their items
 };
 
-// Video tab: the USB drive (or how to add media) as a hero card, shortcuts, and the newest videos.
+// Home: the last thing watched as a large feature (Resume, Start over), when there is one; the ways
+// into media (the drive, network shares, a stream); the newest videos; and the rest of what can be
+// continued.
 class HomePage : public Page {
  public:
     explicit HomePage(Services &services);
@@ -101,8 +103,10 @@ class HomePage : public Page {
  private:
     void refresh_volumes(wnk::ui::Ui &ui, bool force);
     void show_recent(wnk::ui::Ui &ui, std::vector<wnk::platform::FileEntry> files);
-    void show_rail(wnk::ui::Ui &ui);  // the selected list: continue watching, or recently added
-    std::string no_drive_text() const;  // the rail's note when no drive can be read
+    void show_continue(wnk::ui::Ui &ui);  // the feature and the "Also in progress" row
+    void show_recent_rail();
+    void play_continue(size_t index, bool from_start);
+    std::string no_drive_text() const;  // the row's note when no drive can be read
 
     Services &s_;
     wnk::async::Lifetime lifetime_;
@@ -111,8 +115,6 @@ class HomePage : public Page {
     std::vector<wnk::platform::FileEntry> recent_;
     std::vector<HistoryEntry> continue_;
     uint64_t history_gen_ = ~uint64_t{0};
-    int rail_mode_ = 1;           // 0 continue watching, 1 recently added
-    bool continue_shown_ = false;  // switched to "Continue watching" once it had entries
     bool recent_loaded_ = false;
     uint64_t thumbs_gen_ = 0;
     float poll_ = 0;
@@ -130,6 +132,8 @@ class HomePage : public Page {
     wnk::ui::Label *recent_source_ = nullptr;
     wnk::ui::Label *recent_empty_ = nullptr;
     wnk::ui::CollectionView *rail_ = nullptr;
+    wnk::ui::View *more_title_ = nullptr, *more_box_ = nullptr;
+    wnk::ui::CollectionView *more_ = nullptr;
 };
 
 // Browse tab: drives, then folders and files in a grid. Back goes up a folder.
@@ -166,11 +170,11 @@ class BrowsePage : public Page {
     bool started_ = false;
     bool want_focus_ = false;  // move focus into the grid when the listing arrives (browse_to)
     uint64_t thumbs_gen_ = 0;
+    bool thumbs_seen_ = false;  // the items were rebuilt once the thumbnailer was there
     SortMode sorted_ = SortMode::Name;  // the order entries_ is in
     bool view_touched_ = false;         // the viewer changed the view here (the stored one no longer applies)
     wnk::ui::Row *crumbs_ = nullptr;
     wnk::ui::Label *count_ = nullptr;
-    bool thumbs_seen_ = false;  // the items were rebuilt once the thumbnailer was there
     wnk::ui::Label *message_ = nullptr;
     ui::ViewControls *view_ctl_ = nullptr;
     ui::ItemsView *items_ = nullptr;
