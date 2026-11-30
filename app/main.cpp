@@ -20,6 +20,7 @@
 #include "player/hw_playback.hpp"
 #include "player/player_screen.hpp"
 #include "ui/nav_rail.hpp"
+#include "ui/settings_screen.hpp"
 #include "ui/theme.hpp"
 #include "vlc_dialogs.hpp"
 #include "vlc_engine.hpp"
@@ -796,21 +797,11 @@ class App : public wnk::app::Delegate {
     }
 
     void show_settings(Ui &ui) {
-        auto d = std::make_unique<Dialog>(tr("Settings"));
-        // Grouped, in a list that scrolls with the focus (more rows than fit on the screen).
-        auto &scroll = d->body().add<wnk::ui::ScrollView>();
-        scroll.set_width(Dim::fill());
-        scroll.set_height(Dim::fixed(700));
-        auto &body = scroll.add<Column>(12);
-        body.set_width(Dim::fill());
-        auto section = [&body](const char *title) {
-            auto &l = body.add<Label>(tr(title));
-            l.set_font_size(18);
-            l.set_bold(true);
-            l.set_color(vui::col::accent);
-            l.set_padding(Insets{6, 14, 0, 2});
-        };
-        section(N_("LANGUAGE"));
+        auto screen = std::make_unique<vui::SettingsScreen>();
+        vui::SettingsScreen &settings_screen = *screen;
+        auto &body = settings_screen.body();
+        auto section = [&settings_screen](const char *title) { settings_screen.section(tr(title)); };
+        section(N_("Appearance"));
         // The UI language: the TV's, or one of the embedded catalogs' (their own names). Applied at the
         // next start: the screens are built in the language once.
         {
@@ -830,7 +821,6 @@ class App : public wnk::app::Delegate {
                 u.toast(tr("The new language shows the next time Pylon starts."));
             });
         }
-        section(N_("APPEARANCE"));
         // The colour theme: built-in, all dark. Applied at the next start, as the language: the kit
         // takes its theme once and the screens take their colours when they are built.
         {
@@ -848,7 +838,7 @@ class App : public wnk::app::Delegate {
                                                 : tr("The new theme shows the next time Pylon starts."));
             }).set_description(tr("The colours of the screens and the player's panel"));
         }
-        section(N_("PLAYBACK"));
+        section(N_("Playback"));
         const std::vector<std::string> decoders = {tr("Automatic (the TV's decoder when it can)"), tr("Software (VLC) only")};
         body.add<wnk::ui::Choice>(tr("Decoder"), decoders, settings_.software_only ? 1 : 0, [this](Ui &, int i) {
             settings_.software_only = i == 1;
@@ -864,7 +854,7 @@ class App : public wnk::app::Delegate {
             settings_.disc_menus = on;
             vplayer::save_settings(services_.ctx->store(), settings_, services_.ctx->pool());
         });
-        section(N_("SUBTITLES"));
+        section(N_("Subtitles"));
         // Subtitle downloads: the viewer's own OpenSubtitles account and API key. How subtitles look
         // is set in the player, where the change shows on the picture.
         body.add<wnk::ui::ValueRow>(tr("Subtitle downloads"),
@@ -872,7 +862,7 @@ class App : public wnk::app::Delegate {
                                                                                    : tr("Not set up"),
                                          [this](Ui &u) { set_up_subtitles(u); })
             .set_description(tr("Size, colour, outline and position: in the player, its panel's Player tab"));
-        section(N_("AUDIO AND LANGUAGES"));
+        section(N_("Audio and languages"));
         body.add<wnk::ui::Choice>(tr("Audio to the TV"),
                                        std::vector<std::string>{tr("Automatic (as it is, or AC-3)"), tr("Always decoded (PCM)")},
                                        settings_.audio_pcm ? 1 : 0, [this](Ui &, int i) {
@@ -900,7 +890,7 @@ class App : public wnk::app::Delegate {
                                                    : vplayer::languages()[static_cast<size_t>(i - 2)].code;
             vplayer::save_settings(services_.ctx->store(), settings_, services_.ctx->pool());
         });
-        section(N_("CLOCK"));
+        section(N_("Clock"));
         // The clock on the main screen and in Search (not the player's: that is set in the player).
         // It stays in the band above the top bar or below the page whatever the size and distances.
         auto clock_changed = [this](const std::function<void(vplayer::UiClock &)> &change) {
@@ -955,16 +945,15 @@ class App : public wnk::app::Delegate {
                                       });
                                   })
             .set_description(tr("Kept clear of the top bar and the page at any size"));
-        section(N_("ROOT"));
+        section(N_("USB drives"));
         body.add<wnk::ui::Toggle>(tr("Share USB drives with root"), settings_.root_usb_share, [this](Ui &, bool on) {
                 settings_.root_usb_share = on;
                 vplayer::save_settings(services_.ctx->store(), settings_, services_.ctx->pool());
             })
             .set_description(tr("Rooted TV with Homebrew Channel: runs scripts/usb-mount.sh once when the TV does not "
                                 "share a USB drive with Pylon"));
-        d->add_button(tr("About Pylon"), [this](Ui &u) { show_about(u); });
-        d->add_button(tr("Close"));
-        ui.show_dialog(std::move(d));
+        settings_screen.add_link(tr("About Pylon"), [this](Ui &u) { show_about(u); });
+        nav_->push(ui, std::move(screen));
     }
 
     void show_about(Ui &ui) {
