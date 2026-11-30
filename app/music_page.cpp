@@ -32,15 +32,12 @@ std::string file_url(const std::string &path) { return path.empty() ? std::strin
 MusicPage::MusicPage(Services &services) : s_(services) {
     name = "page.music";
     auto &col = add<Column>(24);
-    auto &header = col.add<Row>(12);
-    header.set_height(Dim::fixed(52));
-    crumbs_ = &header.add<Row>(10);
-    crumbs_->set_align(Align::Start, Align::Center);
-    header.add<View>().set_width(Dim::fill());
-    count_ = &header.add<Label>("");
-    count_->set_font_size(20);
-    count_->set_muted(true);
-    count_->set_align(Align::End, Align::Center);
+    // The folder's name as the page's title (with the way there before it), then its count and the
+    // view controls on a row of their own.
+    const ui::PageHeader page_header = ui::add_page_header(col);
+    crumbs_ = page_header.crumbs;
+    count_ = page_header.count;
+    auto &header = *page_header.tools;
     view_ctl_ = &header.add<ui::ViewControls>("music", [this](Ui &u, bool, SortMode) {
         view_touched_ = true;
         store_view_prefs(s_, "music", view_ctl_->list(), view_ctl_->sort());
@@ -52,9 +49,10 @@ MusicPage::MusicPage(Services &services) : s_(services) {
     auto &body = col.add<View>();
     body.set_height(Dim::fill());
     items_ = &body.add<ui::ItemsView>("music");
+    main_items_ = items_;
     items_->on_activate = [this](Ui &ui, size_t i) { activate(ui, i); };
     message_ = &body.add<Label>("");
-    message_->set_font_size(24);
+    message_->set_font_size(30);
     message_->set_muted(true);
     message_->set_max_lines(3);
     message_->set_text_align(Align::Center);
@@ -155,14 +153,9 @@ void MusicPage::scan() {
 void MusicPage::add_crumb(Ui &ui, const std::string &text, bool current) {
     (void)ui;
     if (!crumbs_->children().empty()) {
-        auto &chev = crumbs_->add<ImageView>(ui::icon("chevron-right"));
-        chev.set_size(22, 22);
-        chev.set_fit(ImageFit::Contain);
-        chev.set_align(Align::Start, Align::Center);
+        ui::add_crumb_chevron(*crumbs_);
     }
-    auto &c = crumbs_->add<Chip>(text, current ? col::crumb : col::surface, 21, current);
-    c.set_color(current ? col::text : col::text_soft);
-    c.set_align(Align::Start, Align::Center);
+    ui::add_crumb(*crumbs_, text, current);
 }
 
 void MusicPage::show_albums(Ui &ui, size_t focus, int artist) {
@@ -286,7 +279,7 @@ void MusicPage::show_album(Ui &ui, size_t index) {
                 const bool had = u.has_focus_within(items_);
                 const size_t at = items_->focused_index();
                 show_tracks(u);
-                if (had) items_->focus_index(u, at);
+                if (had && !u.pointer_active()) items_->focus_index(u, at);  // the pointer: where the wheel left it
             });
     }
     view_ctl_->set_visible(false);  // an album's tracks: a list, in its own order

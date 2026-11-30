@@ -374,15 +374,12 @@ BrowsePage::BrowsePage(Services &services) : s_(services) {
     name = "page.browse";
     auto &col = add<Column>(24);
 
-    auto &header = col.add<Row>(12);
-    header.set_height(Dim::fixed(52));
-    crumbs_ = &header.add<Row>(10);
-    crumbs_->set_align(Align::Start, Align::Center);
-    header.add<View>().set_width(Dim::fill());
-    count_ = &header.add<Label>("");
-    count_->set_font_size(20);
-    count_->set_muted(true);
-    count_->set_align(Align::End, Align::Center);
+    // The folder's name as the page's title (with the way there before it), then its count and the
+    // view controls on a row of their own.
+    const ui::PageHeader page_header = ui::add_page_header(col);
+    crumbs_ = page_header.crumbs;
+    count_ = page_header.count;
+    auto &header = *page_header.tools;
     view_ctl_ = &header.add<ui::ViewControls>("browse", [this](Ui &u, bool, SortMode) {
         view_touched_ = true;
         store_view_prefs(s_, "browse", view_ctl_->list(), view_ctl_->sort());
@@ -396,7 +393,7 @@ BrowsePage::BrowsePage(Services &services) : s_(services) {
     items_ = &body.add<ui::ItemsView>("browse");
     items_->on_activate = [this](Ui &ui, size_t i) { activate(ui, i); };
     message_ = &body.add<Label>("");
-    message_->set_font_size(24);
+    message_->set_font_size(30);
     message_->set_muted(true);
     message_->set_max_lines(3);
     message_->set_text_align(Align::Center);
@@ -458,13 +455,16 @@ void BrowsePage::on_shown(Ui &ui) {
 
 void BrowsePage::update(Ui &ui, float dt) {
     Page::update(ui, dt);
-    if (s_.thumbnails != nullptr && s_.thumbnails->generation() != thumbs_gen_) {  // new thumbnails
+    // New thumbnails, or the thumbnailer just started (libVLC comes up after the page was built: the
+    // tiles made before it asked for none).
+    if (s_.thumbnails != nullptr && (s_.thumbnails->generation() != thumbs_gen_ || !thumbs_seen_)) {
+        thumbs_seen_ = true;
         thumbs_gen_ = s_.thumbnails->generation();
         if (!folder_.empty() && !entries_.empty()) {
             const bool had = ui.has_focus_within(items_);
             const size_t at = items_->focused_index();
             show_items();
-            if (had) items_->focus_index(ui, at);
+            if (had && !ui.pointer_active()) items_->focus_index(ui, at);  // the pointer: where the wheel left it
         }
     }
     poll_ += dt;
@@ -485,6 +485,7 @@ void BrowsePage::update(Ui &ui, float dt) {
         }
     }
 }
+    main_items_ = items_;
 
 const platform::RemovableVolume *BrowsePage::volume_of(const std::string &path) const {
     const platform::RemovableVolume *best = nullptr;
@@ -499,15 +500,10 @@ const platform::RemovableVolume *BrowsePage::volume_of(const std::string &path) 
 void BrowsePage::set_crumbs(const std::string &folder) {
     crumbs_->clear_children();
     auto chevron = [this] {
-        auto &c = crumbs_->add<ImageView>(ui::icon("chevron-right"));
-        c.set_size(22, 22);
-        c.set_fit(ImageFit::Contain);
-        c.set_align(Align::Start, Align::Center);
+        ui::add_crumb_chevron(*crumbs_);
     };
     auto crumb = [this](const std::string &text, bool last) {
-        auto &c = crumbs_->add<Chip>(text, last ? col::crumb : col::surface, 21, last);
-        c.set_color(last ? col::text : col::text_soft);
-        c.set_align(Align::Start, Align::Center);
+        ui::add_crumb(*crumbs_, text, last);
     };
     const auto *vol = volume_of(folder);
     crumb(tr("USB drives"), folder.empty() || vol == nullptr);

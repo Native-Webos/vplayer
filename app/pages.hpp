@@ -79,6 +79,17 @@ class Page : public wnk::ui::View {
     virtual void on_shown(wnk::ui::Ui &) {}
     // The settings were read (after the pages were made): the remembered list view and sort.
     virtual void apply_view_prefs(wnk::ui::Ui &) {}
+    // Focus into the page: its items where it has some (not the header's controls above them), else
+    // its first focusable.
+    void focus_main(wnk::ui::Ui &ui) {
+        if (main_items_ != nullptr && main_items_->count() > 0 && main_items_->visible() &&
+            main_items_->focus_index(ui, std::min(main_items_->focused_index(), main_items_->count() - 1)))
+            return;
+        ui.focus_within(this);
+    }
+
+ protected:
+    ui::ItemsView *main_items_ = nullptr;  // set by pages with a header above their items
 };
 
 // Video tab: the USB drive (or how to add media) as a hero card, shortcuts, and the newest videos.
@@ -106,8 +117,16 @@ class HomePage : public Page {
     uint64_t thumbs_gen_ = 0;
     float poll_ = 0;
     bool first_ = true;
-    ui::PillTabs *rail_tabs_ = nullptr;
-    ui::HeroCard *hero_ = nullptr;
+    // The feature: what to continue, or the drive.
+    wnk::ui::Row *resume_ = nullptr;
+    wnk::ui::View *resume_pic_ = nullptr;
+    wnk::ui::ImageView *resume_img_ = nullptr, *resume_icon_ = nullptr;
+    wnk::ui::Label *resume_title_ = nullptr, *resume_detail_ = nullptr;
+    wnk::ui::View *resume_bar_ = nullptr, *resume_rest_ = nullptr;
+    wnk::ui::View *feature_ = nullptr;
+    bool resume_offered_ = false;  // Resume took the focus once
+    bool thumbs_seen_ = false;     // the rows were rebuilt once the thumbnailer was there
+    ui::SourceCard *usb_ = nullptr;
     wnk::ui::Label *recent_source_ = nullptr;
     wnk::ui::Label *recent_empty_ = nullptr;
     wnk::ui::CollectionView *rail_ = nullptr;
@@ -151,6 +170,7 @@ class BrowsePage : public Page {
     bool view_touched_ = false;         // the viewer changed the view here (the stored one no longer applies)
     wnk::ui::Row *crumbs_ = nullptr;
     wnk::ui::Label *count_ = nullptr;
+    bool thumbs_seen_ = false;  // the items were rebuilt once the thumbnailer was there
     wnk::ui::Label *message_ = nullptr;
     ui::ViewControls *view_ctl_ = nullptr;
     ui::ItemsView *items_ = nullptr;
