@@ -63,8 +63,8 @@ TEST("settings_json_views") {
 
 TEST("settings_json_bar") {
     AppSettings s;
-    CHECK_EQ(s.bar_opacity, 85);
-    CHECK_EQ(s.bar_margin, 56);
+    CHECK_EQ(s.bar_opacity, 100);
+    CHECK_EQ(s.bar_margin, 0);
     CHECK_EQ(s.bar_hide_s, 4);
     CHECK(!s.skip_buttons);
     s.bar_opacity = 60;
@@ -77,8 +77,8 @@ TEST("settings_json_bar") {
     CHECK_EQ(back.bar_hide_s, 7);
     CHECK(back.skip_buttons);
     const AppSettings old = settings_from_json("{}");
-    CHECK_EQ(old.bar_opacity, 85);
-    CHECK_EQ(old.bar_margin, 56);
+    CHECK_EQ(old.bar_opacity, 100);
+    CHECK_EQ(old.bar_margin, 0);
     CHECK_EQ(old.bar_hide_s, 4);
     CHECK(!old.skip_buttons);  // hidden by default, for stored settings too
     const AppSettings out = settings_from_json("{\"bar_opacity\":5,\"bar_margin\":999,\"bar_hide_s\":0}");

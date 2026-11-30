@@ -48,7 +48,7 @@ constexpr int64_t kSkipMs = 10000, kJumpMs = 30000;
 // The theme's (Settings → Appearance), set before any player opens.
 const Color &kPanel = col::panel;
 const Color &kSheet = col::sheet;
-constexpr Color kButton = Color::hex(0xFFFFFF14);
+const Color &kButton = col::raised;  // opaque: nothing in the player is see-through
 
 const float kSpeeds[] = {0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f, 4.0f};
 const std::vector<std::string> kSpeedNames = {"0.25×", "0.5×", "0.75×", "1×", "1.25×", "1.5×", "1.75×", "2×", "3×", "4×"};
@@ -127,26 +127,26 @@ class SeekBar : public View {
         render::Renderer &r = ui.renderer();
         const Rect f = frame();
         const bool focused = ui.is_focused(this);
-        const float h = focused ? 8 : 6;
+        const float h = focused ? 14 : 10;
         const Rect track{f.x, f.y + (f.h - h) / 2, f.w, h};
-        r.fill_rect(track, ui.fade(Color::hex(0xFFFFFF2E)), h / 2);
+        r.fill_rect(track, ui.fade(Color::hex(0x3A3A48FF)), h / 2);
         if (a >= 0) {
             const float bx = b >= 0 ? b : progress;
             r.fill_rect({track.x + track.w * a, track.y - 4, track.w * std::max(0.0f, bx - a), h + 8},
-                        ui.fade(Color::hex(0xFFFFFF40)), 3);
+                        ui.fade(Color::hex(0x6A6A78FF)), 3);
         }
         const float p = std::clamp(progress, 0.0f, 1.0f);
         r.fill_rect({track.x, track.y, track.w * p, h}, ui.fade(col::accent), h / 2);
         for (float m : marks) {
             if (m <= 0.001f) continue;
-            r.fill_rect({track.x + track.w * m - 1.5f, track.y, 3, h}, ui.fade(col::panel_mark));
+            r.fill_rect({track.x + track.w * m - 2, track.y, 4, h}, ui.fade(col::panel_mark));
         }
-        const float knob = focused ? 30 : 20;
+        const float knob = focused ? 40 : 26;
         r.fill_rect({track.x + track.w * p - knob / 2, f.y + (f.h - knob) / 2, knob, knob}, ui.fade(render::kWhite),
                     knob / 2);
         if (focused) {
             r.stroke_rect({track.x + track.w * p - knob / 2 - 6, f.y + (f.h - knob) / 2 - 6, knob + 12, knob + 12},
-                          ui.fade(Color::hex(0xFFFFFF66)), 3, knob / 2 + 6);
+                          ui.fade(col::accent), 3, knob / 2 + 6);
         }
         // The pointer resting on the bar: a line where a click goes, and its time in a balloon.
         const Rect s = screen_rect();
@@ -178,7 +178,7 @@ class SeekBar : public View {
         const Rect f = frame();
         render::TextStyle ts;
         ts.font = ui.theme().bold != render::kNoFont ? ui.theme().bold : ui.theme().regular;
-        ts.size = 20;
+        ts.size = 28;
         const std::string text = clock_text(static_cast<int64_t>(frac * static_cast<float>(length_ms)));
         const float tw = r.measure_text(ts, text);
         const float w = tw + 28, h = r.line_height(ts) + 12, radius = 12, tail = 8;
@@ -207,14 +207,14 @@ class SeekBar : public View {
 class PlayPauseButton : public View {
  public:
     explicit PlayPauseButton(PlayerScreen &screen) : screen_(screen) {
-        set_size(92, 92);
-        set_background(render::kWhite, 46);
+        set_size(120, 120);
+        set_background(render::kWhite, 60);
         set_focusable(true);
-        set_focus_ring(true, 46);
+        set_focus_ring(true, 60);
         play_ = &add<ImageView>(ui::icon("play-dark"));
         pause_ = &add<ImageView>(ui::icon("pause-dark"));
         for (ImageView *i : {play_, pause_}) {
-            i->set_size(38, 38);
+            i->set_size(50, 50);
             i->set_fit(ImageFit::Contain);
             i->set_align(Align::Center, Align::Center);
         }
@@ -254,14 +254,14 @@ class SlackLabel : public Label {
 class PillButton : public View {
  public:
     PillButton(std::string text, std::string label, ClickHandler on_click) : on_click_(std::move(on_click)) {
-        set_height(Dim::fixed(64));
-        set_padding(Insets::xy(24, 0));
-        set_background(kButton, 32);
+        set_height(Dim::fixed(88));
+        set_padding(Insets::xy(32, 0));
+        set_background(kButton, 44);
         set_focusable(true);
-        set_focus_ring(true, 32);
+        set_focus_ring(true, 44);
         accessible_label = std::move(label);
         text_ = &add<SlackLabel>(std::move(text));
-        text_->set_font_size(22);
+        text_->set_font_size(30);
         text_->set_bold(true);
         text_->set_align(Align::Center, Align::Center);
     }
@@ -369,18 +369,27 @@ class PlayerPanel : public View {
     enum Tab { TabAudio = 0, TabSubtitles, TabVideo, TabPlayback, TabInfo, TabPlayer };
 
     explicit PlayerPanel(PlayerScreen &screen) : screen_(screen) {
-        set_width(Dim::fixed(800));  // six tabs (Audio … Player) in one row
+        set_width(Dim::fixed(kWidth));
         set_align(Align::End, Align::Stretch);
-        set_padding(Insets::all(32));
         set_background(kSheet, 32);
         set_focus_scope(true, true);  // arrows stay inside while it is open
-        auto &col = add<Column>(24);
-        tabs_ = &col.add<ui::PillTabs>(std::vector<std::string>{tr("Audio"), tr("Subtitles"), tr("Video"), tr("Playback"),
-                                                                tr("Info"), tr("Player")},
-                                       [this](Ui &ui, int t) { show_tab(ui, t, false); });
-        tabs_->set_align(Align::Start, Align::Start);
-        auto &scroll = col.add<ScrollView>();
+        auto &row = add<Row>(0);
+        row.set_width(Dim::fill());
+        row.set_height(Dim::fill());
+        // The tabs down the left, on a darker strip; the selected tab's rows to the right.
+        auto &strip = row.add<View>();
+        strip.set_width(Dim::fixed(kTabsWidth));
+        strip.set_height(Dim::fill());
+        strip.set_background(col::background, 32);
+        strip.set_padding(Insets{18, 32, 18, 32});
+        tabs_ = &strip.add<ui::SideTabs>(std::vector<std::string>{tr("Audio"), tr("Subtitles"), tr("Video"), tr("Playback"),
+                                                                  tr("Info"), tr("Player")},
+                                         [this](Ui &ui, int t) { show_tab(ui, t, false); });
+        tabs_->set_width(Dim::fill());
+        auto &scroll = row.add<ScrollView>();
+        scroll.set_width(Dim::fill());
         scroll.set_height(Dim::fill());
+        scroll.set_padding(Insets{28, 32, 32, 32});
         scroll_ = &scroll;
         rows_ = &scroll.add<Column>(6);
     }
@@ -429,18 +438,47 @@ class PlayerPanel : public View {
         screen_.set_bar_preview(std::find(bar_rows_.begin(), bar_rows_.end(), focused) != bar_rows_.end());
     }
 
+    static constexpr float kWidth = 1120, kTabsWidth = 240;
+
     bool on_action(Ui &ui, const input::ActionEvent &e) override {
         if (e.action == input::Action::Back) {
             if (is_press(e)) screen_.close_panel(ui);
+            return true;
+        }
+        // From the rows, Left that no row took (a choice or a slider takes it to change its value) and
+        // Up from the top row go back to the selected tab, never to whichever tab is nearest (moving
+        // onto a tab selects it).
+        // Right from the tabs goes to the top of the rows, not to the row level with the tab. On the
+        // key's release: moved at the press, its repeats would reach a slider there and change it.
+        if (e.action == input::Action::Right && ui.has_focus_within(tabs_)) {
+            if (e.phase == input::Phase::Release) {
+                scroll_->scroll_to(0);
+                ui.focus_within(rows_);
+            }
+            return true;
+        }
+        const bool left = e.action == input::Action::Left, up = e.action == input::Action::Up;
+        if ((left || up) && ui.has_focus_within(rows_) && ui.focused() != nullptr &&
+            (left || !has_row_above(*rows_, ui.focused()->screen_rect()))) {
+            if (e.phase != input::Phase::Release) focus_tab(ui);
             return true;
         }
         return View::on_action(ui, e);
     }
 
  private:
+    static bool has_row_above(View &v, const wnk::Rect &r) {
+        for (const auto &c : v.children()) {
+            if (!c->visible()) continue;
+            if (c->focusable() && c->enabled() && c->screen_rect().y + c->screen_rect().h <= r.y + 1) return true;
+            if (has_row_above(*c, r)) return true;
+        }
+        return false;
+    }
+
     void section(const std::string &text) {
         auto &l = rows_->add<Label>(text);
-        l.set_font_size(18);
+        l.set_font_size(22);
         l.set_bold(true);
         l.set_color(col::accent);
         l.set_padding(Insets{6, 14, 0, 2});
@@ -933,11 +971,6 @@ class PlayerPanel : public View {
     // subtitles look. Each change shows at once.
     void build_player() {
         section(tr("CONTROL BAR"));
-        auto &opacity = rows_->add<Slider>(tr("Opacity"), 40, 100, 5, static_cast<float>(screen_.bar_opacity()),
-                                           [this](Ui &, float v) {
-                                               screen_.set_bar_look(static_cast<int>(std::lround(v)), screen_.bar_margin());
-                                           });
-        opacity.set_format(percent);
         auto &margin = rows_->add<Slider>(tr("Distance from the edge"), 0, 160, 8, static_cast<float>(screen_.bar_margin()),
                                           [this](Ui &, float v) {
                                               screen_.set_bar_look(screen_.bar_opacity(), static_cast<int>(std::lround(v)));
@@ -950,7 +983,7 @@ class PlayerPanel : public View {
         auto &skips = rows_->add<Toggle>(tr("Skip buttons"), screen_.skip_buttons(),
                                          [this](Ui &, bool on) { screen_.set_skip_buttons(on); });
         skips.set_description(tr("−10 s and +10 s beside play"));
-        bar_rows_ = {&opacity, &margin, &hide, &skips};
+        bar_rows_ = {&margin, &hide, &skips};
 
         const SubtitleLook &l = screen_.subtitle_look();
         section(tr("SUBTITLES"));
@@ -1056,7 +1089,7 @@ class PlayerPanel : public View {
     }
 
     PlayerScreen &screen_;
-    ui::PillTabs *tabs_ = nullptr;
+    ui::SideTabs *tabs_ = nullptr;
     ScrollView *scroll_ = nullptr;
     Column *rows_ = nullptr;
     std::vector<View *> bar_rows_;  // the Player tab's control bar rows
@@ -1116,26 +1149,27 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
 
     // ---- top: title, format (no Back button: the remote's Back leaves, as in other TV players) ----
     auto &top = overlay_->add<Row>(20);
+    top_row_ = &top;
     top.set_align(Align::Stretch, Align::Start);
-    top.set_height(Dim::fixed(76));
+    top.set_height(Dim::fixed(96));
     auto &titles = top.add<Column>(2);
     titles_box_ = &titles;
     titles.set_align(Align::Start, Align::Center);
-    titles.set_background(kPanel, 20);
-    titles.set_padding(Insets::xy(24, 10));
+    titles.set_background(kPanel, 22);
+    titles.set_padding(Insets::xy(30, 12));
     title_ = &titles.add<Label>("");
-    title_->set_font_size(30);
+    title_->set_font_size(38);
     title_->set_bold(true);
     subtitle_ = &titles.add<Label>("");
-    subtitle_->set_font_size(18);
+    subtitle_->set_font_size(23);
     subtitle_->set_color(col::text_soft);
     top.add<View>().set_width(Dim::fill());
-    format_ = &top.add<ui::Chip>("", kPanel, 18);
+    format_ = &top.add<ui::Chip>("", kPanel, 22);
     format_->set_align(Align::End, Align::Center);
     format_->set_visible(false);
 
     // ---- bottom: the floating control bar ----
-    auto &panel = overlay_->add<Column>(16);
+    auto &panel = overlay_->add<Column>(22);
     bar_ = &panel;
     panel.set_align(Align::Stretch, Align::End);
     panel.set_background(kPanel, 32);
@@ -1143,20 +1177,21 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
 
     auto &info_row = panel.add<Row>(16);
     chapter_ = &info_row.add<Label>("");
-    chapter_->set_font_size(20);
+    chapter_->set_font_size(28);
+    chapter_->set_bold(true);
     chapter_->set_color(col::text_soft);
     info_row.add<View>().set_width(Dim::fill());
     button_hint_ = &info_row.add<Label>("");
-    button_hint_->set_font_size(20);
+    button_hint_->set_font_size(26);
     button_hint_->set_bold(true);
     info_row.add<View>().set_width(Dim::fill());
     ends_ = &info_row.add<Label>("");
-    ends_->set_font_size(20);
+    ends_->set_font_size(28);
     ends_->set_color(col::text_soft);
 
     auto &seek_row = panel.add<Row>(24);
     time_ = &seek_row.add<Label>("0:00");
-    time_->set_font_size(20);
+    time_->set_font_size(34);
     time_->set_bold(true);
     time_->set_align(Align::Start, Align::Center);
     seek_ = &seek_row.add<SeekBar>(*this);
@@ -1164,15 +1199,16 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
     seek_->set_align(Align::Stretch, Align::Center);
     seek_->name = "player.seek";
     length_ = &seek_row.add<Label>("");
-    length_->set_font_size(20);
+    length_->set_font_size(34);
+    length_->set_bold(true);
     length_->set_color(col::text_soft);
     length_->set_align(Align::End, Align::Center);
 
-    auto &buttons = panel.add<Row>(16);
+    auto &buttons = panel.add<Row>(20);
     buttons_ = &buttons;
     auto round = [](Row &row, const char *icon, const std::string &label, ClickHandler h) -> View & {
-        auto &b = row.add<ui::IconButton>(ui::icon(icon), label, std::move(h), 64);
-        b.set_background(kButton, 32);
+        auto &b = row.add<ui::IconButton>(ui::icon(icon), label, std::move(h), 88);
+        b.set_background(kButton, 44);
         b.set_align(Align::Start, Align::Center);
         return b;
     };
@@ -1223,17 +1259,19 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
 }
 
 void PlayerScreen::apply_bar_look() {
-    // The opacity is the whole bar's (and the title box's and format chip's): background, buttons,
-    // icons and text. The view's opacity applies to its own background too, so that is opaque here.
+    // Solid, always (the stored opacity is no longer used: nothing in the player is see-through).
     const Color c{kPanel.r, kPanel.g, kPanel.b, 1.0f};
-    const float a = std::clamp(bar_opacity_, 40, 100) / 100.0f;
-    bar_->set_background(c, 32);
-    titles_box_->set_background(c, 20);
-    format_->set_background(c, 9);  // the chip's own radius (size 18)
-    for (View *v : {static_cast<View *>(bar_), titles_box_, static_cast<View *>(format_)}) v->set_opacity(a);
-    // The bar's distance from the bottom edge; its sides follow 40 further in (56 → 96, as designed).
+    titles_box_->set_background(c, 22);
+    format_->set_background(c, 11);  // the chip's own radius (size 22)
+    // At the bottom edge (0, the default) the bar is a band across the whole screen, its content in the
+    // safe margins; further up it floats, rounded, its sides 40 further in than its distance.
     const float m = static_cast<float>(std::clamp(bar_margin_, 0, 160));
-    overlay_->set_padding(Insets{m + 40, ui::metric::screen_y, m + 40, m});
+    const bool band = m <= 0;
+    const float side = band ? 0 : m + 40;
+    overlay_->set_padding(Insets{side, ui::metric::screen_y, side, m});
+    top_row_->set_padding(Insets::xy(std::max(0.0f, ui::metric::screen_x - side), 0));
+    bar_->set_background(c, band ? 0 : 32);
+    bar_->set_padding(band ? Insets{ui::metric::screen_x, 36, ui::metric::screen_x, 48} : Insets{40, 24, 40, 24});
     // The −10 s / +10 s buttons (play stays centred: the rows either side fill the rest).
     back10_btn_->set_visible(skip_buttons_);
     fwd10_btn_->set_visible(skip_buttons_);
@@ -1773,6 +1811,8 @@ void PlayerScreen::open_panel(Ui &ui, int tab) {
     overlay_->set_visible(false);
     bar_preview_ = false;
     panel_->set_visible(true);
+    // The subtitles move into the picture left of the panel, rather than under it.
+    subs_->set_translation({-(PlayerPanel::kWidth + ui::metric::screen_y) / 2, 0});
     panel_->show_tab(ui, tab, true);
     controls_ = true;
     catcher_->set_enabled(false);  // the focus is in the panel now
@@ -1782,6 +1822,7 @@ void PlayerScreen::open_panel(Ui &ui, int tab) {
 void PlayerScreen::close_panel(Ui &ui) {
     store_player_look();
     panel_->set_visible(false);
+    subs_->set_translation({0, 0});
     overlay_->set_visible(true);
     show_controls(ui, false);
     ui.focus(panel_opener_ && panel_opener_ != catcher_ ? panel_opener_ : static_cast<View *>(play_));

@@ -215,7 +215,8 @@ class PlayerScreen : public wnk::ui::Screen {
     View *overlay_ = nullptr;
     View *bar_ = nullptr;         // the floating control bar
     View *titles_box_ = nullptr;  // the title line's background
-    int bar_opacity_ = 85, bar_margin_ = 56;
+    View *top_row_ = nullptr;     // the title and the format chip
+    int bar_opacity_ = 100, bar_margin_ = 0;
     int bar_hide_s_ = 4;          // idle seconds before the bar hides (set_bar_hide_s)
     bool skip_buttons_ = false;   // the −10 s / +10 s buttons show (set_skip_buttons)
     View *back10_btn_ = nullptr, *fwd10_btn_ = nullptr;
