@@ -22,11 +22,12 @@ shot() {  # name keys [launch-params-json]
 # Focus starts on the hero card. Up reaches the tabs (Video), Right moves along them and selects.
 shot 1-home        "wait@1500,wait@10"
 shot 2-home-rail   "wait@1000,Down,wait@300,Down,wait@700,wait@10"
-shot 3-browse      "wait@1000,Left,wait@200,Down,Down,Return,wait@700,wait@10"
-shot 4-folder      "wait@1000,Left,wait@200,Down,Down,Return,wait@600,Return,wait@900,wait@10"
-shot 5-network     "wait@1000,Left,wait@200,Down,Down,Down,Return,wait@800,wait@10"
-shot 6-settings    "wait@1000,Left,wait@200,Down,Down,Down,Down,Down,wait@200,Return,wait@900,wait@10"
-shot 7-about       "wait@1000,Left,wait@200,Down,Down,Down,Down,Down,wait@200,Return,wait@600,Down,Down,Down,Down,Down,Down,wait@200,Return,wait@900,wait@10"
+shot 3-videos      "wait@1000,Left,wait@200,Down,Return,wait@1500,wait@10"
+shot 3-browse      "wait@1000,Left,wait@200,Down,Down,Down,Return,wait@700,wait@10"
+shot 4-folder      "wait@1000,Left,wait@200,Down,Down,Down,Return,wait@600,Return,wait@900,wait@10"
+shot 5-network     "wait@1000,Left,wait@200,Down,Down,Down,Down,Return,wait@800,wait@10"
+shot 6-settings    "wait@1000,Left,wait@200,Down,Down,Down,Down,Down,Down,wait@200,Return,wait@900,wait@10"
+shot 7-about       "wait@1000,Left,wait@200,Down,Down,Down,Down,Down,Down,wait@200,Return,wait@600,Down,Down,Down,Down,Down,Down,wait@200,Return,wait@900,wait@10"
 shot 8-player      "wait@1500,wait@10" '{"play":"/demo/Mountain Trip (2025) 2160p.mkv"}'
 shot 9-player-seek "wait@1200,Up,wait@300,Right,wait@500,wait@10" '{"play":"/demo/Mountain Trip (2025) 2160p.mkv"}'
 shot 10-player-bare "wait@5500,wait@10" '{"play":"/demo/Mountain Trip (2025) 2160p.mkv"}'
