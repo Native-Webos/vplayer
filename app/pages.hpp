@@ -18,6 +18,7 @@
 #include <chrono>
 #include <functional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace vplayer {
@@ -167,7 +168,7 @@ class BrowsePage : public Page {
     void activate(wnk::ui::Ui &ui, size_t index);
     // Holding OK (or the tile's ⋮): a folder's "Play all" and "Shuffle", a file's "Play" and
     // "Shuffle this folder" (and a music file's "Play next" and "Add to the queue" while music plays
-    // in the background).
+    // in the background, a video's "Mark as watched" or "Mark as not watched").
     bool has_menu(size_t index) const;
     void item_menu(wnk::ui::Ui &ui, size_t index);
     void play_files(wnk::ui::Ui &ui, std::vector<wnk::platform::FileEntry> files, size_t index, bool shuffle);
@@ -184,6 +185,8 @@ class BrowsePage : public Page {
     bool want_focus_ = false;  // move focus into the grid when the listing arrives (browse_to)
     uint64_t thumbs_gen_ = 0;
     bool thumbs_seen_ = false;  // the items were rebuilt once the thumbnailer was there
+    std::unordered_map<std::string, HistoryEntry> played_;  // the history's entries for this folder's files
+    uint64_t played_gen_ = ~uint64_t{0};
     SortMode sorted_ = SortMode::Name;  // the order entries_ is in
     bool view_touched_ = false;         // the viewer changed the view here (the stored one no longer applies)
     wnk::ui::Row *crumbs_ = nullptr;

@@ -62,6 +62,23 @@ std::string parent_of(const std::string &path) {
     return slash == std::string::npos || slash == 0 ? std::string("/") : path.substr(0, slash);
 }
 
+// What the history says of a video: watched, or how far it got (the tile's chip or bar).
+void mark_played(TileSpec *t, const HistoryEntry *h) {
+    if (h == nullptr) return;
+    if (h->watched) {
+        t->watched = true;
+    } else if (h->position_ms > 0 && h->length_ms > 0) {
+        t->progress = static_cast<float>(h->position_ms) / static_cast<float>(h->length_ms);
+    }
+}
+
+const HistoryEntry *history_of(const PlayHistory *history, const std::string &path) {
+    if (history == nullptr) return nullptr;
+    for (const auto &h : history->entries())
+        if (h.path == path) return &h;
+    return nullptr;
+}
+
 TileSpec entry_tile(const platform::FileEntry &e, Thumbnails *thumbs = nullptr) {
     TileSpec t;
     if (const std::string kind = disc_folder_kind(e.path); !kind.empty()) {  // a disc folder (first)
@@ -349,6 +366,12 @@ void HomePage::update(Ui &ui, float dt) {
         history_gen_ = s_.history->generation();
         continue_ = s_.history->continue_list(20);
         show_continue(ui);
+        if (!recent_.empty()) {  // their watched marks
+            const bool had = ui.has_focus_within(rail_);
+            const size_t at = rail_->focused_index();
+            show_recent_rail();
+            if (had && !ui.pointer_active()) rail_->focus_index(ui, at);
+        }
     }
     poll_ += dt;
     if (first_ || poll_ >= kPollSeconds) {
@@ -452,6 +475,7 @@ void HomePage::show_recent_rail() {
         const auto &e = recent_[i];
         TileSpec t = entry_tile(e, s_.thumbnails);
         t.subtitle = base_name(parent_of(e.path)) + " · " + format_bytes(e.size);
+        mark_played(&t, history_of(s_.history, e.path));
         return std::make_unique<Tile>(t);
     });
     recent_source_->set_text(recent_.empty() ? std::string() : tr("Newest videos on your drives"));
@@ -516,8 +540,18 @@ void BrowsePage::show_items() {
         });
         return;
     }
+    // The history's marks for this folder's files, once (a folder may hold thousands).
+    played_.clear();
+    if (s_.history != nullptr) {
+        played_gen_ = s_.history->generation();
+        const std::string prefix = folder_ + "/";
+        for (const auto &h : s_.history->entries())
+            if (h.path.compare(0, prefix.size(), prefix) == 0 && h.path.find('/', prefix.size()) == std::string::npos)
+                played_.emplace(h.path, h);
+    }
     items_->set_specs(entries_.size(), [this](size_t i) {
         TileSpec t = entry_tile(entries_[i], s_.thumbnails);
+        if (const auto it = played_.find(entries_[i].path); it != played_.end()) mark_played(&t, &it->second);
         if (has_menu(i)) t.on_menu = [this, i](Ui &u) { item_menu(u, i); };
         return t;
     });
@@ -557,9 +591,14 @@ void BrowsePage::update(Ui &ui, float dt) {
     Page::update(ui, dt);
     // New thumbnails, or the thumbnailer just started (libVLC comes up after the page was built: the
     // tiles made before it asked for none).
-    if (s_.thumbnails != nullptr && (s_.thumbnails->generation() != thumbs_gen_ || !thumbs_seen_)) {
-        thumbs_seen_ = true;
-        thumbs_gen_ = s_.thumbnails->generation();
+    // ... or a file played (back from the player) or marked: its watched mark or progress.
+    const bool played = s_.history != nullptr && s_.history->generation() != played_gen_;
+    if (played || (s_.thumbnails != nullptr && (s_.thumbnails->generation() != thumbs_gen_ || !thumbs_seen_))) {
+        if (s_.thumbnails != nullptr) {
+            thumbs_seen_ = true;
+            thumbs_gen_ = s_.thumbnails->generation();
+        }
+        if (s_.history != nullptr) played_gen_ = s_.history->generation();
         if (!folder_.empty() && !entries_.empty()) {
             const bool had = ui.has_focus_within(items_);
             const size_t at = items_->focused_index();
@@ -794,6 +833,16 @@ void BrowsePage::item_menu(Ui &ui, size_t i) {
         d->add_button(tr("Play next"), [this, e](Ui &u) { s_.enqueue(u, e, true); });
         d->add_button(tr("Add to the queue"), [this, e](Ui &u) { s_.enqueue(u, e, false); });
         d->set_panel_width(1440);  // five buttons in one row
+    }
+    // A video's watched mark (the history's), set or cleared by hand.
+    if (s_.history != nullptr && (e.kind == platform::FileKind::Video || is_disc(e))) {
+        const HistoryEntry *h = history_of(s_.history, e.path);
+        const bool watched = h != nullptr && h->watched;
+        d->add_button(watched ? tr("Mark as not watched") : tr("Mark as watched"), [this, e, watched](Ui &u) {
+            s_.history->set_watched(e.path, e.name, !watched, s_.ctx->pool());
+            u.toast(watched ? tr("Marked as not watched") : tr("Marked as watched"));
+        });
+        d->set_panel_width(1240);
     }
     // This file first, then the rest of the folder's in a random order.
     d->add_button(tr("Shuffle this folder"), [this, e](Ui &u) {
