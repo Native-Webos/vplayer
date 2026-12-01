@@ -683,5 +683,29 @@
  "Simplified Chinese (GB18030)": "Китайская упрощённая (GB18030)",
  "Traditional Chinese (Big5)": "Китайская традиционная (Big5)",
  "Japanese (Shift_JIS)": "Японская (Shift_JIS)",
- "Korean (CP949)": "Корейская (CP949)"
+ "Korean (CP949)": "Корейская (CP949)",
+ "The videos and music in this folder": "Видео и музыка в этой папке",
+ "There is nothing to play in this folder.": "В этой папке нечего воспроизводить.",
+ "Shuffle": "Перемешать",
+ "Shuffle this folder": "Перемешать эту папку",
+ "Queue": "Очередь",
+ "Shuffled: this file first, the others in a random order": "Перемешано: сначала этот файл, остальные в случайном порядке",
+ "Back in the order they had": "Снова в прежнем порядке",
+ "The other files in a random order; off: back in their order": "Остальные файлы в случайном порядке; выкл.: снова в их порядке",
+ "Up and Down move it, OK puts it here": "Вверх и Вниз перемещают, OK оставляет здесь",
+ "Playing": "Играет",
+ "Next": "Далее",
+ "Playing now": "Сейчас играет",
+ "In the queue, {index} of {count}": "В очереди: {index} из {count}",
+ "Play now": "Воспроизвести сейчас",
+ "Play next": "Воспроизвести следующим",
+ "Plays next": "Будет следующим",
+ "Move": "Переместить",
+ "Removed from the queue": "Убрано из очереди",
+ "{n} FILE": {
+  "one": "{n} ФАЙЛ",
+  "few": "{n} ФАЙЛА",
+  "many": "{n} ФАЙЛОВ",
+  "other": "{n} ФАЙЛА"
+ }
 }

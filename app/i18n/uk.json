@@ -683,5 +683,29 @@
  "Simplified Chinese (GB18030)": "Китайське спрощене (GB18030)",
  "Traditional Chinese (Big5)": "Китайське традиційне (Big5)",
  "Japanese (Shift_JIS)": "Японське (Shift_JIS)",
- "Korean (CP949)": "Корейське (CP949)"
+ "Korean (CP949)": "Корейське (CP949)",
+ "The videos and music in this folder": "Відео й музика в цій теці",
+ "There is nothing to play in this folder.": "У цій теці нічого відтворювати.",
+ "Shuffle": "Перемішати",
+ "Shuffle this folder": "Перемішати цю теку",
+ "Queue": "Черга",
+ "Shuffled: this file first, the others in a random order": "Перемішано: спершу цей файл, решта у випадковому порядку",
+ "Back in the order they had": "Знову в попередньому порядку",
+ "The other files in a random order; off: back in their order": "Решта файлів у випадковому порядку; вимк.: знову в їхньому порядку",
+ "Up and Down move it, OK puts it here": "Вгору й Вниз переміщують, OK залишає тут",
+ "Playing": "Грає",
+ "Next": "Далі",
+ "Playing now": "Зараз грає",
+ "In the queue, {index} of {count}": "У черзі: {index} з {count}",
+ "Play now": "Відтворити зараз",
+ "Play next": "Відтворити наступним",
+ "Plays next": "Буде наступним",
+ "Move": "Перемістити",
+ "Removed from the queue": "Прибрано з черги",
+ "{n} FILE": {
+  "one": "{n} ФАЙЛ",
+  "few": "{n} ФАЙЛИ",
+  "many": "{n} ФАЙЛІВ",
+  "other": "{n} ФАЙЛУ"
+ }
 }

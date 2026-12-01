@@ -647,5 +647,27 @@
   "Simplified Chinese (GB18030)": "Chino simplificado (GB18030)",
   "Traditional Chinese (Big5)": "Chino tradicional (Big5)",
   "Japanese (Shift_JIS)": "Japonés (Shift_JIS)",
-  "Korean (CP949)": "Coreano (CP949)"
+  "Korean (CP949)": "Coreano (CP949)",
+  "The videos and music in this folder": "Los vídeos y la música de esta carpeta",
+  "There is nothing to play in this folder.": "No hay nada que reproducir en esta carpeta.",
+  "Shuffle": "Aleatorio",
+  "Shuffle this folder": "Esta carpeta en aleatorio",
+  "Queue": "Cola",
+  "Shuffled: this file first, the others in a random order": "Aleatorio: este archivo primero, los demás en orden aleatorio",
+  "Back in the order they had": "De vuelta en su orden",
+  "The other files in a random order; off: back in their order": "Los demás archivos en orden aleatorio; desactivado: de vuelta en su orden",
+  "Up and Down move it, OK puts it here": "Arriba y Abajo lo mueven, OK lo deja aquí",
+  "Playing": "Reproduciendo",
+  "Next": "Siguiente",
+  "Playing now": "Reproduciendo ahora",
+  "In the queue, {index} of {count}": "En la cola, {index} de {count}",
+  "Play now": "Reproducir ahora",
+  "Play next": "Reproducir a continuación",
+  "Plays next": "Se reproduce a continuación",
+  "Move": "Mover",
+  "Removed from the queue": "Quitado de la cola",
+  "{n} FILE": {
+    "one": "{n} ARCHIVO",
+    "other": "{n} ARCHIVOS"
+  }
 }

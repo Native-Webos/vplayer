@@ -665,5 +665,28 @@
   "Simplified Chinese (GB18030)": "Kinesko pojednostavljeno (GB18030)",
   "Traditional Chinese (Big5)": "Kinesko tradicionalno (Big5)",
   "Japanese (Shift_JIS)": "Japansko (Shift_JIS)",
-  "Korean (CP949)": "Korejsko (CP949)"
+  "Korean (CP949)": "Korejsko (CP949)",
+  "The videos and music in this folder": "Video snimci i muzika u ovoj fascikli",
+  "There is nothing to play in this folder.": "U ovoj fascikli nema ničega za puštanje.",
+  "Shuffle": "Nasumično",
+  "Shuffle this folder": "Ova fascikla nasumično",
+  "Queue": "Red",
+  "Shuffled: this file first, the others in a random order": "Nasumično: prvo ova datoteka, ostale nasumičnim redom",
+  "Back in the order they had": "Ponovo u prvobitnom redosledu",
+  "The other files in a random order; off: back in their order": "Ostale datoteke nasumičnim redom; isključeno: ponovo u svom redosledu",
+  "Up and Down move it, OK puts it here": "Gore i Dole je pomeraju, OK je ostavlja ovde",
+  "Playing": "Pušta se",
+  "Next": "Sledeće",
+  "Playing now": "Sada se pušta",
+  "In the queue, {index} of {count}": "U redu, {index} od {count}",
+  "Play now": "Pusti sada",
+  "Play next": "Pusti sledeće",
+  "Plays next": "Pušta se sledeće",
+  "Move": "Pomeri",
+  "Removed from the queue": "Uklonjeno iz reda",
+  "{n} FILE": {
+    "one": "{n} DATOTEKA",
+    "few": "{n} DATOTEKE",
+    "other": "{n} DATOTEKA"
+  }
 }
