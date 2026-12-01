@@ -688,5 +688,25 @@
   "{n} song, by name": {
     "one": "{n} canción, por nombre",
     "other": "{n} canciones, por nombre"
+  },
+  "Mark all as not watched": "Marcar todo como no visto",
+  "Mark all as watched": "Marcar todo como visto",
+  "No videos found on the drives.": "No se encontraron vídeos en las unidades.",
+  "{n} watched": "{n} vistos",
+  "Play {episode}": "Reproducir {episode}",
+  "Plug in a USB drive with videos: series show up with their episodes together.": "Conecta una unidad USB con vídeos: las series aparecen con sus episodios juntos.",
+  "SHOW": "SERIE",
+  "Videos": "Vídeos",
+  "{n} episode": {
+    "one": "{n} episodio",
+    "other": "{n} episodios"
+  },
+  "{n} show": {
+    "one": "{n} serie",
+    "other": "{n} series"
+  },
+  "{n} video": {
+    "one": "{n} vídeo",
+    "other": "{n} vídeos"
   }
 }

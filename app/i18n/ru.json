@@ -730,5 +730,31 @@
   "few": "{n} песни, по названию",
   "many": "{n} песен, по названию",
   "other": "{n} песни, по названию"
+ },
+ "Mark all as not watched": "Отметить все как непросмотренные",
+ "Mark all as watched": "Отметить все как просмотренные",
+ "No videos found on the drives.": "На накопителях не найдено видео.",
+ "{n} watched": "просмотрено: {n}",
+ "Play {episode}": "Смотреть {episode}",
+ "Plug in a USB drive with videos: series show up with their episodes together.": "Подключите USB-накопитель с видео: сериалы показываются вместе с их сериями.",
+ "SHOW": "СЕРИАЛ",
+ "Videos": "Видео",
+ "{n} episode": {
+  "one": "{n} серия",
+  "few": "{n} серии",
+  "many": "{n} серий",
+  "other": "{n} серии"
+ },
+ "{n} show": {
+  "one": "{n} сериал",
+  "few": "{n} сериала",
+  "many": "{n} сериалов",
+  "other": "{n} сериала"
+ },
+ "{n} video": {
+  "one": "{n} видео",
+  "few": "{n} видео",
+  "many": "{n} видео",
+  "other": "{n} видео"
  }
 }

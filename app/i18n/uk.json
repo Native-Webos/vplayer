@@ -730,5 +730,31 @@
   "few": "{n} пісні, за назвою",
   "many": "{n} пісень, за назвою",
   "other": "{n} пісні, за назвою"
+ },
+ "Mark all as not watched": "Позначити всі як непереглянуті",
+ "Mark all as watched": "Позначити всі як переглянуті",
+ "No videos found on the drives.": "На накопичувачах не знайдено відео.",
+ "{n} watched": "переглянуто: {n}",
+ "Play {episode}": "Дивитися {episode}",
+ "Plug in a USB drive with videos: series show up with their episodes together.": "Під'єднайте USB-накопичувач із відео: серіали показуються разом із їхніми серіями.",
+ "SHOW": "СЕРІАЛ",
+ "Videos": "Відео",
+ "{n} episode": {
+  "one": "{n} серія",
+  "few": "{n} серії",
+  "many": "{n} серій",
+  "other": "{n} серії"
+ },
+ "{n} show": {
+  "one": "{n} серіал",
+  "few": "{n} серіали",
+  "many": "{n} серіалів",
+  "other": "{n} серіалу"
+ },
+ "{n} video": {
+  "one": "{n} відео",
+  "few": "{n} відео",
+  "many": "{n} відео",
+  "other": "{n} відео"
  }
 }

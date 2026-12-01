@@ -709,5 +709,28 @@
     "one": "{n} pesma, po nazivu",
     "few": "{n} pesme, po nazivu",
     "other": "{n} pesama, po nazivu"
+  },
+  "Mark all as not watched": "Označi sve kao neodgledano",
+  "Mark all as watched": "Označi sve kao odgledano",
+  "No videos found on the drives.": "Na diskovima nisu pronađeni video snimci.",
+  "{n} watched": "odgledano: {n}",
+  "Play {episode}": "Pusti {episode}",
+  "Plug in a USB drive with videos: series show up with their episodes together.": "Priključite USB disk sa video snimcima: serije se prikazuju zajedno sa svojim epizodama.",
+  "SHOW": "SERIJA",
+  "Videos": "Video",
+  "{n} episode": {
+    "one": "{n} epizoda",
+    "few": "{n} epizode",
+    "other": "{n} epizoda"
+  },
+  "{n} show": {
+    "one": "{n} serija",
+    "few": "{n} serije",
+    "other": "{n} serija"
+  },
+  "{n} video": {
+    "one": "{n} video",
+    "few": "{n} video snimka",
+    "other": "{n} video snimaka"
   }
 }
