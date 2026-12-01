@@ -723,5 +723,10 @@
   "Left only": "Nur links",
   "Right only": "Nur rechts",
   "Reversed": "Vertauscht",
-  "Mono mixes both sides together": "Mono mischt beide Seiten"
+  "Mono mixes both sides together": "Mono mischt beide Seiten",
+  "Second subtitle": "Zweiter Untertitel",
+  "No SRT, VTT or ASS files in this folder.": "Keine SRT-, VTT- oder ASS-Dateien in diesem Ordner.",
+  "A second subtitle can come from a USB drive only.": "Ein zweiter Untertitel kann nur von einem USB-Laufwerk kommen.",
+  "Loading {name}": "{name} wird geladen",
+  "Second subtitle: {name}": "Zweiter Untertitel: {name}"
 }
