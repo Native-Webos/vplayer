@@ -120,6 +120,18 @@ class PlayerScreen : public wnk::ui::Screen {
     void queue_changed();
     void play_at(wnk::ui::Ui &ui, size_t index);  // the queue's file at `index`, now
     void shuffle_queue();  // before it starts: its file first, the rest in a random order
+
+    // ---- music in the background ----
+    // Music from Pylon's own screens keeps playing when Back leaves the player: the screen hands
+    // itself to the app (Services::player_to_background), which keeps it out of the screens, calls
+    // update() every frame, shows it in the rail and pushes it again to open it. A video next in the
+    // queue stops it there (it needs the screen); so do Stop and the end of the queue
+    // (Services::background_closed).
+    bool can_play_in_background() const;
+    bool in_background() const { return background_; }
+    bool paused() const { return playback_ && playback_->state() == PlayState::Paused; }
+    // The rail's line under the title: the folder (album), or "Paused".
+    std::string now_playing_detail() const;
     void open_panel(wnk::ui::Ui &ui, int tab);
     void close_panel(wnk::ui::Ui &ui);
     // The picture's aspect mode, zoom and crop (settings()) to the view and the engine.
@@ -203,6 +215,7 @@ class PlayerScreen : public wnk::ui::Screen {
     void store_player_look();  // the bar's, the subtitles' and the clock's look into the settings, if changed
     void apply_clock_look();
     void ended(wnk::ui::Ui &ui);
+    void to_background(wnk::ui::Ui &ui);
     void remember_position();              // resume point and history, from the current playback
     void update_subtitles(float dt);             // hardware path: styled ASS, the picture's rectangle
 
@@ -268,6 +281,7 @@ class PlayerScreen : public wnk::ui::Screen {
     bool menu_skipped_ = false;  // disc menus off (Settings): the main film was started once
     bool closing_ = false;
     bool applied_ = false;     // apply_session ran for this file
+    bool background_ = false;  // kept by the app while the viewer browses (music)
     // The same file opened again (new audio effects): what the viewer had chosen, restored once the
     // tracks exist.
     struct Reopen {

@@ -4,6 +4,8 @@
 // (Home, Music, Browse, Network, Playlists), and Settings at the bottom. The current section has a dark
 // fill, an accent bar on its edge and an accent icon; the focused item is solid white with dark text,
 // so only one thing ever looks focused. Up and Down move along it, OK picks, Right leaves it.
+// Music playing in the background shows above Settings (set_now_playing): its title and album, or
+// "Paused"; OK on it opens the player again.
 #pragma once
 
 #include "wnk/ui/ui.hpp"
@@ -34,11 +36,19 @@ class NavRail : public wnk::ui::Column {
     wnk::ui::View &item(int index);
     int count() const { return static_cast<int>(items_.size()); }
 
+    // The music playing in the background, or nothing (`title` empty). OK on it runs `on_open`.
+    void set_now_playing(const std::string &title, const std::string &detail, bool paused);
+    std::function<void(wnk::ui::Ui &)> on_open_now_playing;
+    wnk::ui::View *now_playing() const;
+
     bool on_action(wnk::ui::Ui &ui, const wnk::input::ActionEvent &e) override;
 
  private:
     class NavItem;
+    class NowPlaying;
     std::vector<NavItem *> items_;
+    NowPlaying *now_ = nullptr;
+    std::vector<wnk::ui::View *> order() const;  // the focusable items, top to bottom
     int current_ = -1;
     std::function<void(wnk::ui::Ui &)> on_right_;
 };

@@ -56,6 +56,12 @@ struct Services {
     // (the Queue tab turns it off again).
     std::function<void(std::vector<wnk::platform::FileEntry> queue, size_t index, bool shuffle)> play_queue;
     std::function<void()> open_stream;  // the Network tab's "Open a network stream" dialog
+    // Music in the background (PlayerScreen): the player hands itself over, and says when it stopped.
+    std::function<void(wnk::ui::Ui &)> player_to_background;
+    std::function<void(wnk::ui::Ui &)> background_closed;
+    // Music plays in the background: files can join its queue, next or at the end.
+    std::function<bool()> has_queue;
+    std::function<void(wnk::ui::Ui &, const wnk::platform::FileEntry &, bool next)> enqueue;
 };
 
 // A screen's remembered view (AppSettings::views), and keeping a change.

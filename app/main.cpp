@@ -247,6 +247,11 @@ class MainScreen : public Screen {
     }
 
     vplayer::NetworkPage &network() { return *network_; }
+    vui::NavRail &rail() { return *rail_; }
+    // The music card left the rail while it had the focus: the section shown takes it.
+    void now_playing_gone(Ui &ui) {
+        if (ui.focused() == rail_->now_playing()) ui.focus(&rail_->item(rail_index(current_)));
+    }
 
     // A {"play": ...} launch: a black screen instead of the home screen until the player opens (this is
     // the first screen, so it shows from the first frame, when the TV's splash goes). Back on it runs
@@ -374,6 +379,17 @@ class MainScreen : public Screen {
 class App : public wnk::app::Delegate {
  public:
     bool on_action(wnk::app::Context &ctx, const input::ActionEvent &e) override {
+        // The remote's play keys pause and resume the music in the background, from any screen.
+        if (background_ && (e.action == input::Action::PlayPause || e.action == input::Action::Play ||
+                             e.action == input::Action::Pause || e.action == input::Action::Stop)) {
+            if (e.phase != input::Phase::Press) return true;
+            if (e.action == input::Action::Stop) {
+                background_->close(ctx.ui());
+            } else if (e.action == input::Action::PlayPause || background_->paused() == (e.action == input::Action::Play)) {
+                background_->toggle_pause(ctx.ui());
+            }
+            return true;
+        }
         return main_ != nullptr && main_->on_unhandled(ctx.ui(), e);
     }
 
@@ -433,15 +449,48 @@ class App : public wnk::app::Delegate {
         services_.show_tab = [this, &ctx](Tab t) { main_->go(ctx.ui(), t); };
         services_.browse_to = [this, &ctx](const std::string &folder) { main_->browse_to(ctx.ui(), folder); };
         services_.play = [this, &ctx](const wnk::platform::FileEntry &e) { play(ctx.ui(), e); };
+        // Music in the background: the player screen, kept here while the viewer browses.
+        services_.player_to_background = [this](Ui &u) {
+            std::unique_ptr<Screen> s = nav_->take_top(u);
+            if (dynamic_cast<vplayer::PlayerScreen *>(s.get()) == nullptr) {
+                if (s) nav_->push(u, std::move(s));
+                return;
+            }
+            background_.reset(static_cast<vplayer::PlayerScreen *>(s.release()));
+            show_now_playing(u);
+        };
+        services_.background_closed = [this](Ui &u) {
+            // Called from the screen's own update: retired, destroyed after the frame.
+            if (background_) u.retire(std::move(background_));
+            show_now_playing(u);
+        };
+        services_.has_queue = [this] { return background_ != nullptr; };
+        services_.enqueue = [this](Ui &u, const wnk::platform::FileEntry &e, bool next) {
+            if (!background_) return;
+            if (next) {
+                background_->queue().insert_next(e);
+            } else {
+                background_->queue().append(e);
+            }
+            background_->queue_changed();
+            u.toast(next ? tr("Plays next") : tr("Added to the queue"));
+        };
         services_.play_queue = [this, &ctx](std::vector<wnk::platform::FileEntry> queue, size_t index, bool shuffle) {
             open_player(ctx.ui(), std::move(queue), index, vplayer::PlayOrigin::Ui, shuffle);
         };
 
         nav_ = &ui.root().add<Navigator>();
+        // The music card in the rail: back into the player.
+        auto open_background = [this](Ui &u) {
+            if (!background_ || nav_->top() != main_) return;
+            nav_->push(u, std::move(background_));
+            show_now_playing(u);
+        };
         auto main = std::make_unique<MainScreen>(
             services_, [this](Ui &u) { show_settings(u); },
             [this](Ui &u) { nav_->push(u, std::make_unique<vplayer::SearchScreen>(services_)); });
         main_ = main.get();
+        main_->rail().on_open_now_playing = open_background;
         nav_->push(ui, std::move(main));
         main_->focus_page(ui);  // start in the page (Resume, or the first source), not in the rail
         apply_launch_params(ctx, ctx.launch().params_json);
@@ -530,10 +579,27 @@ class App : public wnk::app::Delegate {
     // Settings → "Share USB drives with root": drives the TV did not share, on any screen.
     void on_frame(wnk::app::Context &ctx, float dt) override {
         root_usb_.poll(ctx, settings_loaded_ && settings_.root_usb_share, dt);
+        if (background_) {
+            background_->update(ctx.ui(), dt);  // may stop it (background_closed)
+            show_now_playing(ctx.ui());
+        }
+    }
+
+    // The rail's music card, from the player kept in the background (or gone).
+    void show_now_playing(Ui &ui) {
+        if (main_ == nullptr) return;
+        if (!background_) {
+            main_->rail().set_now_playing("", "", false);
+            main_->now_playing_gone(ui);
+            return;
+        }
+        main_->rail().set_now_playing(vplayer::display_name(background_->current().name),
+                                      background_->now_playing_detail(), background_->paused());
     }
 
     void on_stop(wnk::app::Context &) override {
         cancel_.cancel();
+        background_.reset();  // music in the background: its libVLC player before the engine
         services_.thumbnails = nullptr;
         services_.vlc = nullptr;
         thumbnails_.reset();  // its thread uses libVLC: before the engine
@@ -625,6 +691,7 @@ class App : public wnk::app::Delegate {
         }
         // A player already open (a relaunch with "play", or a file opened from elsewhere) is replaced:
         // closed as a plain player, so one another app started does not quit the app on its way out.
+        if (background_) background_->close(ui);  // the music stops for the new file
         if (auto *open_player = dynamic_cast<vplayer::PlayerScreen *>(nav_->top())) {
             open_player->set_on_leave(nullptr);
             open_player->close(ui);
@@ -995,6 +1062,7 @@ class App : public wnk::app::Delegate {
     vplayer::Services services_;
     Navigator *nav_ = nullptr;
     MainScreen *main_ = nullptr;
+    std::unique_ptr<vplayer::PlayerScreen> background_;  // music playing while the viewer browses
     std::shared_ptr<vplayer::VlcEngine> engine_;
     std::unique_ptr<vplayer::VlcDialogs> dialogs_;
     std::unique_ptr<vplayer::Thumbnails> thumbnails_;

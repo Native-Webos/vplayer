@@ -83,6 +83,65 @@ class NavRail::NavItem : public Row {
     bool current_ = false, focused_ = false;
 };
 
+// The music playing in the background: a note, the title and a line under it; white when focused.
+class NavRail::NowPlaying : public Row {
+ public:
+    explicit NowPlaying(std::function<void(Ui &)> on_pick) : Row(20), on_pick_(std::move(on_pick)) {
+        set_padding(Insets{24, 16, 20, 16});
+        set_focusable(true);
+        set_focus_ring(false);
+        name = "nav.now_playing";
+        img_ = &add<ImageView>("");
+        img_->set_fit(ImageFit::Contain);
+        img_->set_size(kIcon, kIcon);
+        img_->set_align(Align::Start, Align::Center);
+        auto &text = add<Column>(2);
+        text.set_width(Dim::fill());
+        text.set_align(Align::Start, Align::Center);
+        title_ = &text.add<Label>("");
+        title_->set_font_size(26);
+        title_->set_bold(true);
+        title_->set_max_lines(1);
+        detail_ = &text.add<Label>("");
+        detail_->set_font_size(20);
+        detail_->set_max_lines(1);
+        restyle();
+    }
+
+    void set(const std::string &title, const std::string &detail, bool paused) {
+        if (title_->text() != title) title_->set_text(title);
+        if (detail_->text() != detail) detail_->set_text(detail);
+        paused_ = paused;
+        accessible_label = title + ", " + detail;
+        restyle();
+    }
+
+    bool on_action(Ui &ui, const input::ActionEvent &e) override {
+        if (e.action != input::Action::Confirm) return false;
+        if (e.phase == input::Phase::Press && on_pick_) on_pick_(ui);
+        return true;
+    }
+
+ protected:
+    void on_focus_changed(Ui &, bool focused) override {
+        focused_ = focused;
+        restyle();
+    }
+
+ private:
+    void restyle() {
+        img_->set_url(icon(focused_ ? "nav-music-dark" : paused_ ? "nav-music" : "nav-music-accent"));
+        title_->set_color(focused_ ? kInk : col::text);
+        detail_->set_color(focused_ ? kInk : col::text_soft);
+        set_background(focused_ ? col::text : col::raised_focused, kRadius);
+    }
+
+    std::function<void(Ui &)> on_pick_;
+    ImageView *img_ = nullptr;
+    Label *title_ = nullptr, *detail_ = nullptr;
+    bool focused_ = false, paused_ = false;
+};
+
 NavRail::NavRail(std::vector<Item> items, Item bottom, Handler on_pick, std::function<void(Ui &)> on_right)
     : Column(10), on_right_(std::move(on_right)) {
     set_width(Dim::fixed(metric::rail_w));
@@ -107,7 +166,25 @@ NavRail::NavRail(std::vector<Item> items, Item bottom, Handler on_pick, std::fun
     auto pick = [this, on_pick](int index) { return [on_pick, index](Ui &ui) { on_pick(ui, index); }; };
     for (size_t i = 0; i < items.size(); ++i) items_.push_back(&add<NavItem>(items[i], pick(static_cast<int>(i))));
     add<View>().set_height(Dim::fill());
+    now_ = &add<NowPlaying>([this](Ui &ui) {
+        if (on_open_now_playing) on_open_now_playing(ui);
+    });
+    now_->set_visible(false);
     items_.push_back(&add<NavItem>(bottom, pick(static_cast<int>(items.size()))));
+}
+
+void NavRail::set_now_playing(const std::string &title, const std::string &detail, bool paused) {
+    now_->set_visible(!title.empty());
+    if (!title.empty()) now_->set(title, detail, paused);
+}
+
+View *NavRail::now_playing() const { return now_; }
+
+std::vector<View *> NavRail::order() const {
+    std::vector<View *> out(items_.begin(), items_.end() - 1);
+    if (now_->visible()) out.push_back(now_);
+    out.push_back(items_.back());
+    return out;
 }
 
 void NavRail::set_current(int index) {
@@ -119,9 +196,10 @@ View &NavRail::item(int index) { return *items_.at(static_cast<size_t>(index)); 
 
 bool NavRail::on_action(Ui &ui, const input::ActionEvent &e) {
     using input::Action;
-    const auto it = std::find(items_.begin(), items_.end(), ui.focused());
-    if (it == items_.end()) return Column::on_action(ui, e);
-    const auto at = static_cast<size_t>(it - items_.begin());
+    const std::vector<View *> all = order();
+    const auto it = std::find(all.begin(), all.end(), ui.focused());
+    if (it == all.end()) return Column::on_action(ui, e);
+    const auto at = static_cast<size_t>(it - all.begin());
     if (e.action == Action::Right) {
         if (e.phase == input::Phase::Press && on_right_) on_right_(ui);
         return true;
@@ -130,9 +208,9 @@ bool NavRail::on_action(Ui &ui, const input::ActionEvent &e) {
     if (e.action != Action::Up && e.action != Action::Down) return Column::on_action(ui, e);
     // Along the list (the spacer before Settings is skipped); the ends stay put.
     const bool up = e.action == Action::Up;
-    if ((up && at == 0) || (!up && at + 1 == items_.size())) return true;
+    if ((up && at == 0) || (!up && at + 1 == all.size())) return true;
     if (e.phase == input::Phase::Release) return true;
-    ui.focus(items_[up ? at - 1 : at + 1]);
+    ui.focus(all[up ? at - 1 : at + 1]);
     return true;
 }
 

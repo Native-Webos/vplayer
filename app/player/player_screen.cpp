@@ -1526,6 +1526,14 @@ void PlayerScreen::on_show(Ui &ui) {
     Screen::on_show(ui);
     if (s_.thumbnails != nullptr) s_.thumbnails->set_paused(true);  // never competes with playback
     wake_ = s_.ctx->keep_screen_on("video playback");
+    if (background_) {  // opened again from the rail: the same playback, the controls on it
+        background_ = false;
+        queue_changed();
+        controls_ = false;
+        show_controls(ui, true);
+        WNK_LOGI(kCat, "music: back in the player");
+        return;
+    }
     start(ui);
     ui.focus(play_);
 }
@@ -1905,6 +1913,11 @@ void PlayerScreen::go_to(Ui &ui, int delta) {
 
 void PlayerScreen::play_at(Ui &ui, size_t index) {
     if (index >= queue_.size()) return;
+    if (background_ && queue_.at(index).kind != platform::FileKind::Audio) {
+        ui.toast(tr("The music stopped: next in the queue is a video."));
+        close(ui);
+        return;
+    }
     stop_current();
     reopen_.reset();
     effects_wait_s_ = 0;  // the next file opens with the effects as they are
@@ -2033,6 +2046,7 @@ void PlayerScreen::update_subtitles(float dt) {
 }
 
 void PlayerScreen::show_controls(Ui &ui, bool focus_play) {
+    if (background_) return;  // out of the screens: nothing to focus
     idle_s_ = 0;
     overlay_target_ = 1;
     if (!controls_) {
@@ -2043,7 +2057,7 @@ void PlayerScreen::show_controls(Ui &ui, bool focus_play) {
 }
 
 void PlayerScreen::hide_controls(Ui &ui, const char *why) {
-    if (!controls_ || panel_->visible()) return;
+    if (background_ || !controls_ || panel_->visible()) return;
     controls_ = false;
     overlay_target_ = 0;
     // The catcher sits in the top-left corner: without a snap the ring would fly there as it fades.
@@ -2078,6 +2092,11 @@ void PlayerScreen::close(Ui &ui) {
         return;
     }
     stop_current();
+    if (background_) {  // not on the navigator: the app lets the screen go
+        WNK_LOGI(kCat, "music: stopped in the background");
+        if (s_.background_closed) s_.background_closed(ui);
+        return;
+    }
     nav_.pop(ui);
 }
 
@@ -2126,8 +2145,39 @@ bool PlayerScreen::on_back(Ui &ui) {
         hide_controls(ui, "Back");
         return true;
     }
+    if (can_play_in_background()) {
+        to_background(ui);
+        return true;
+    }
     close(ui);
     return true;
+}
+
+bool PlayerScreen::can_play_in_background() const {
+    if (on_leave_ || closing_ || !playback_ || queue_.empty() || !s_.player_to_background) return false;
+    if (queue_.current().kind != platform::FileKind::Audio) return false;
+    const PlayState st = playback_->state();
+    return st == PlayState::Playing || st == PlayState::Paused || st == PlayState::Opening;
+}
+
+void PlayerScreen::to_background(Ui &ui) {
+    store_player_look();
+    static bool told = false;  // once per session
+    if (!told) {
+        told = true;
+        ui.toast(tr("The music keeps playing. It is in the menu on the left; Stop ends it."), 5000);
+    }
+    WNK_LOGI(kCat, "music: playing in the background");
+    background_ = true;
+    s_.player_to_background(ui);  // takes this screen out (on_hide runs)
+}
+
+std::string PlayerScreen::now_playing_detail() const {
+    if (paused()) return tr("Paused");
+    if (queue_.empty()) return {};
+    const std::string &path = queue_.current().path;
+    const std::string folder = path.substr(0, path.rfind('/'));
+    return folder.substr(folder.rfind('/') + 1);
 }
 
 bool PlayerScreen::on_action(Ui &ui, const input::ActionEvent &e) {
@@ -2272,7 +2322,7 @@ void PlayerScreen::update(Ui &ui, float dt) {
     if (!applied_ && (state == PlayState::Playing || state == PlayState::Paused)) apply_session();
     // Disc menus: checked a few times a second; entering one hides the controls so the remote's
     // arrows reach its buttons.
-    if ((menu_check_s_ += dt) >= 0.25f) {
+    if (!background_ && (menu_check_s_ += dt) >= 0.25f) {
         menu_check_s_ = 0;
         bool menu = playback_->in_menu();
         if (menu && !in_menu_ && !menu_skipped_ && s_.settings != nullptr && !s_.settings->disc_menus) {
@@ -2311,7 +2361,7 @@ void PlayerScreen::update(Ui &ui, float dt) {
         resume_note_ = false;
         start_at_ms_ = -1;
     }
-    if (pending_panel_ >= 0 && applied_ && shown) {
+    if (pending_panel_ >= 0 && applied_ && shown && !background_) {
         open_panel(ui, pending_panel_);
         pending_panel_ = -1;
     }
@@ -2327,6 +2377,13 @@ void PlayerScreen::update(Ui &ui, float dt) {
             close(ui);
             return;
         }
+    }
+    if (background_) {  // the rest is the screen's
+        if ((history_s_ += dt) >= 10 && state == PlayState::Playing) {
+            history_s_ = 0;
+            remember_position();
+        }
+        return;
     }
 
     // What the focused round button does (icons alone leave people guessing).
