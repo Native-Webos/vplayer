@@ -756,5 +756,15 @@
   "few": "{n} відео",
   "many": "{n} відео",
   "other": "{n} відео"
- }
+ },
+ "Genres": "Жанри",
+ "{n} genre": {
+  "one": "{n} жанр",
+  "few": "{n} жанри",
+  "many": "{n} жанрів",
+  "other": "{n} жанру"
+ },
+ "Reading the tracks' tags…": "Читання тегів треків…",
+ "No genres in the tracks' tags.": "У тегах треків немає жанрів.",
+ "reading tags, {percent} %": "читання тегів, {percent} %"
 }

@@ -732,5 +732,14 @@
     "one": "{n} video",
     "few": "{n} video snimka",
     "other": "{n} video snimaka"
-  }
+  },
+  "Genres": "Žanrovi",
+  "{n} genre": {
+    "one": "{n} žanr",
+    "few": "{n} žanra",
+    "other": "{n} žanrova"
+  },
+  "Reading the tracks' tags…": "Čitanje tagova pesama…",
+  "No genres in the tracks' tags.": "Tagovi pesama ne navode žanrove.",
+  "reading tags, {percent} %": "čitanje tagova, {percent} %"
 }

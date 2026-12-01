@@ -708,5 +708,13 @@
   "{n} video": {
     "one": "{n} vídeo",
     "other": "{n} vídeos"
-  }
+  },
+  "Genres": "Géneros",
+  "{n} genre": {
+    "one": "{n} género",
+    "other": "{n} géneros"
+  },
+  "Reading the tracks' tags…": "Leyendo las etiquetas de las pistas…",
+  "No genres in the tracks' tags.": "Las etiquetas de las pistas no indican géneros.",
+  "reading tags, {percent} %": "leyendo etiquetas, {percent} %"
 }
