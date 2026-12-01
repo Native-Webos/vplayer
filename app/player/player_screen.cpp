@@ -999,7 +999,7 @@ class PlayerPanel : public View {
             ui.toast(on ? tr("Shuffled: this file first, the others in a random order")
                         : tr("Back in the order they had"));
         }).set_description(tr("The other files in a random order; off: back in their order"));
-        section(q.size() == 1 ? tr("1 FILE") : tr("{count} FILES", {{"count", std::to_string(q.size())}}));
+        section(trn("{n} FILE", "{n} FILES", static_cast<int64_t>(q.size())));
         queue_rows_ = rows_->children().size();
         for (size_t i = 0; i < q.size(); ++i) {
             std::string detail;
