@@ -24,6 +24,9 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
   frame, A-B repeat, repeat, sleep timer, bookmarks, and resume with "Continue watching"
 - A queue in the player: shuffle (and back to the order it had), play a file now or next, move
   files, take them out; "Play all" and "Shuffle" on any folder in Browse
+- Music keeps playing while you browse: Back leaves the player, the song shows in the menu on the
+  left (OK opens the player again), the remote's play keys pause it, and music files can join its
+  queue from Browse ("Play next", "Add to the queue")
 
 **Sources**
 
@@ -65,8 +68,6 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Against VLC for Android
 TV and desktop VLC 3.0, it does not yet have:
 
-- Music that keeps playing while you browse, with a small player and a queue
-- Adding files from other folders to the queue while one plays ("play next" works within the queue)
 - A video library that groups videos and marks the watched ones; music by genre and a list of all songs
 - An audio track from another file, a second subtitle track, and stereo modes (mono, left, right, reversed)
 - Remote access from a phone (file upload and control)
