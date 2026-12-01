@@ -9,9 +9,11 @@
 
 #include "wnk/log.hpp"
 #include "wnk/platform/process.hpp"
+#include "wnk/ui/navigation.hpp"
 
 #include <algorithm>
 #include <ctime>
+#include <random>
 #include <utility>
 
 namespace vplayer {
@@ -484,6 +486,8 @@ BrowsePage::BrowsePage(Services &services) : s_(services) {
     items_ = &body.add<ui::ItemsView>("browse");
     main_items_ = items_;
     items_->on_activate = [this](Ui &ui, size_t i) { activate(ui, i); };
+    items_->has_menu = [this](size_t i) { return has_menu(i); };
+    items_->on_menu = [this](Ui &ui, size_t i) { item_menu(ui, i); };
     message_ = &body.add<Label>("");
     message_->set_font_size(30);
     message_->set_muted(true);
@@ -512,7 +516,11 @@ void BrowsePage::show_items() {
         });
         return;
     }
-    items_->set_specs(entries_.size(), [this](size_t i) { return entry_tile(entries_[i], s_.thumbnails); });
+    items_->set_specs(entries_.size(), [this](size_t i) {
+        TileSpec t = entry_tile(entries_[i], s_.thumbnails);
+        if (has_menu(i)) t.on_menu = [this, i](Ui &u) { item_menu(u, i); };
+        return t;
+    });
 }
 
 void BrowsePage::sort_listing() {
@@ -733,6 +741,69 @@ void BrowsePage::activate(Ui &ui, size_t i) {
             }
             break;
     }
+}
+
+namespace {
+
+// What the player can play of a folder's entries, in their order: videos, music and discs.
+std::vector<platform::FileEntry> playable(const std::vector<platform::FileEntry> &entries) {
+    std::vector<platform::FileEntry> out;
+    for (const auto &x : entries)
+        if (x.kind == platform::FileKind::Video || x.kind == platform::FileKind::Audio || is_disc(x)) out.push_back(x);
+    return out;
+}
+
+}  // namespace
+
+bool BrowsePage::has_menu(size_t i) const {
+    if (folder_.empty() || i >= entries_.size()) return false;
+    const auto &e = entries_[i];
+    return e.kind == platform::FileKind::Folder || e.kind == platform::FileKind::Video ||
+           e.kind == platform::FileKind::Audio || is_disc(e);
+}
+
+void BrowsePage::item_menu(Ui &ui, size_t i) {
+    if (!has_menu(i)) return;
+    const platform::FileEntry e = entries_[i];
+    if (e.kind == platform::FileKind::Folder && !is_disc(e)) {
+        // The folder's own videos and music (not its subfolders'), in name order.
+        auto d = std::make_unique<Dialog>(e.name, tr("The videos and music in this folder"));
+        auto play = [this, path = e.path](Ui &u, bool shuffle) {
+            std::vector<platform::FileEntry> entries;
+            std::string err;
+            platform::list_folder(path, &entries, &err, 5000);
+            auto files = playable(entries);
+            if (files.empty()) {
+                u.toast(tr("There is nothing to play in this folder."));
+                return;
+            }
+            std::mt19937 rng{std::random_device{}()};
+            const size_t first = shuffle ? std::uniform_int_distribution<size_t>(0, files.size() - 1)(rng) : 0;
+            play_files(u, std::move(files), first, shuffle);
+        };
+        d->add_button(tr("Play all"), [play](Ui &u) { play(u, false); });
+        d->add_button(tr("Shuffle"), [play](Ui &u) { play(u, true); });
+        d->add_button(tr("Cancel"));
+        ui.show_dialog(std::move(d));
+        return;
+    }
+    auto d = std::make_unique<Dialog>(display_name(e.name));
+    d->add_button(tr("Play"), [this, i](Ui &u) { activate(u, i); });
+    // This file first, then the rest of the folder's in a random order.
+    d->add_button(tr("Shuffle this folder"), [this, e](Ui &u) {
+        auto files = playable(entries_);
+        size_t at = 0;
+        for (size_t k = 0; k < files.size(); ++k)
+            if (files[k].path == e.path) at = k;
+        play_files(u, std::move(files), at, true);
+    });
+    d->add_button(tr("Cancel"));
+    ui.show_dialog(std::move(d));
+}
+
+void BrowsePage::play_files(Ui &, std::vector<platform::FileEntry> files, size_t index, bool shuffle) {
+    if (files.empty() || !s_.play_queue) return;
+    s_.play_queue(std::move(files), index, shuffle);
 }
 
 bool BrowsePage::on_action(Ui &ui, const input::ActionEvent &e) {
