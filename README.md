@@ -56,6 +56,28 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 - Tested on an LG OLED65C1 (webOS 6.5.3), see [docs/TV-TEST-PLAN.md](docs/TV-TEST-PLAN.md); the
   package loads on webOS 5.3 to 11.2
 
+## Compared with VLC
+
+Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Against VLC for Android
+TV and desktop VLC 3.0, it does not yet have:
+
+- Music that keeps playing while you browse, with a small player and a queue
+- Shuffle, "play next" and a queue you can reorder for videos (shuffle is in Music only)
+- A video library that groups videos and marks the watched ones; music by genre and a list of all songs
+- A choice of subtitle text encoding (for older SubRip files in Cyrillic, Greek and others)
+- An audio track from another file, a second subtitle track, and stereo modes (mono, left, right, reversed)
+- Remote access from a phone (file upload and control)
+- SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
+- Teletext pages (teletext subtitles work)
+- With the TV's decoder: deinterlace and colour adjustments, speeds other than 1× where the TV's
+  decoder does not allow them, and some subtitle formats; the software decoder does all of these
+
+Left out on purpose: casting to other devices, picture in picture, and desktop VLC's converting,
+streaming out, recording and Lua extensions. Blu-ray menus are untested.
+
+Pylon adds: Dolby Vision profile 7 on LG's decoder, a clock in the player, colour themes, a Home
+screen for the TV, and the names of USB drives the TV did not share with apps.
+
 ## Screenshots
 
 | | |
