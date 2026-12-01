@@ -42,6 +42,8 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 - Subtitle files beside the video, locally or on a share, and downloads from OpenSubtitles with
   your own API key
 - Delay, size, colour and a background box
+- The text encoding of older subtitle files (Windows-1251, KOI8-R, GB18030 and 16 others); Automatic
+  reads UTF-8, else the code page of the subtitle language
 
 **Audio and picture**
 
@@ -64,7 +66,6 @@ TV and desktop VLC 3.0, it does not yet have:
 - Music that keeps playing while you browse, with a small player and a queue
 - Shuffle, "play next" and a queue you can reorder for videos (shuffle is in Music only)
 - A video library that groups videos and marks the watched ones; music by genre and a list of all songs
-- A choice of subtitle text encoding (for older SubRip files in Cyrillic, Greek and others)
 - An audio track from another file, a second subtitle track, and stereo modes (mono, left, right, reversed)
 - Remote access from a phone (file upload and control)
 - SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
