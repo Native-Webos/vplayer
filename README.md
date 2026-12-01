@@ -41,7 +41,8 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 - A Videos tab with every video on the drives, a series' episodes together as a show (by their
   names: "S01E02", "1x02"), and the next episode not watched first
 - Watched marks and progress on videos in Videos, Browse and Home, set by playing or by hand
-- Your own playlists, and a music view with albums, artists, every song by name, covers and shuffle
+- Your own playlists, and a music view with albums, artists, genres (from the tags, read once and
+  kept), every song by name, covers and shuffle
 
 **Subtitles and captions**
 
@@ -71,7 +72,6 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Against VLC for Android
 TV and desktop VLC 3.0, it does not yet have:
 
-- Music by genre (Pylon groups music by its folders; tags are read for one album at a time)
 - An audio track from another file, a second subtitle track, and stereo modes (mono, left, right, reversed)
 - Remote access from a phone (file upload and control)
 - SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
