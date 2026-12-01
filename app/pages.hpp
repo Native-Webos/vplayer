@@ -81,6 +81,13 @@ inline void store_view_prefs(Services &s, const std::string &key, bool list, Sor
 // each with the TV's mount line, once per change of the set. Main thread.
 void log_unshared(const std::vector<wnk::platform::RemovableVolume> &unshared);
 
+// A file's tile (a video's thumbnail when `thumbs` has one), for Browse, Home and Videos.
+ui::TileSpec entry_tile(const wnk::platform::FileEntry &e, class Thumbnails *thumbs = nullptr);
+// What the history says of a video on its tile: the Watched chip, or how far it got.
+void mark_played(ui::TileSpec *t, const HistoryEntry *h);
+// `path`'s history entry, or null.
+const HistoryEntry *history_of(const PlayHistory *history, const std::string &path);
+
 class Page : public wnk::ui::View {
  public:
     // The tab became visible.

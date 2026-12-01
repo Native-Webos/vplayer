@@ -62,6 +62,8 @@ std::string parent_of(const std::string &path) {
     return slash == std::string::npos || slash == 0 ? std::string("/") : path.substr(0, slash);
 }
 
+}  // namespace
+
 // What the history says of a video: watched, or how far it got (the tile's chip or bar).
 void mark_played(TileSpec *t, const HistoryEntry *h) {
     if (h == nullptr) return;
@@ -79,7 +81,7 @@ const HistoryEntry *history_of(const PlayHistory *history, const std::string &pa
     return nullptr;
 }
 
-TileSpec entry_tile(const platform::FileEntry &e, Thumbnails *thumbs = nullptr) {
+TileSpec entry_tile(const platform::FileEntry &e, Thumbnails *thumbs) {
     TileSpec t;
     if (const std::string kind = disc_folder_kind(e.path); !kind.empty()) {  // a disc folder (first)
         t.title = e.name;
@@ -146,7 +148,6 @@ TileSpec entry_tile(const platform::FileEntry &e, Thumbnails *thumbs = nullptr) 
     return t;
 }
 
-}  // namespace
 
 void log_unshared(const std::vector<platform::RemovableVolume> &unshared) {
     static bool first = true;
