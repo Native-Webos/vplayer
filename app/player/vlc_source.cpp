@@ -170,6 +170,9 @@ VlcSource::VlcSource(libvlc_instance_t *vlc, std::vector<std::string> options)
     sink_->del = &VlcSource::on_del;
     sink_->send = &VlcSource::on_send;
     sink_->flush = &VlcSource::on_flush;
+    static const std::string kEncoding = ":subsdec-encoding=";
+    for (const auto &o : options_)
+        if (o.compare(0, kEncoding.size(), kEncoding) == 0) subtitle_encoding_ = o.substr(kEncoding.size());
 }
 
 VlcSource::~VlcSource() {
@@ -747,7 +750,7 @@ int VlcSource::on_send(void *opaque, void *id, const uint8_t *data, size_t size,
                 s->bitmap->set_video_size(static_cast<int>(self->video_->width), static_cast<int>(self->video_->height));
             cues = s->bitmap->decode(data, size, s->es_id, t - self->base_us_);
         } else if (auto cue = text_subtitle_cue(s->codec, data, size, s->encoding.empty() ? nullptr : s->encoding.c_str(),
-                                                s->es_id, t - self->base_us_, length)) {
+                                                s->es_id, t - self->base_us_, length, self->subtitle_encoding_)) {
             cues.push_back(std::move(cue));
         }
         for (auto &cue : cues) {

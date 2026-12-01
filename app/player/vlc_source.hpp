@@ -158,6 +158,9 @@ class VlcSource final : public wnk::media::MediaSource {
 
     libvlc_instance_t *vlc_;
     std::vector<std::string> options_;
+    // ":subsdec-encoding=" from options_: what text subtitles that declare no encoding are read as
+    // when they are not UTF-8 (subtitle_encoding.hpp), as VLC's subsdec reads them on the software path.
+    std::string subtitle_encoding_;
     std::unique_ptr<wnk_bridge_sink> sink_;
     std::string uri_;
     libvlc_media_t *media_ = nullptr;

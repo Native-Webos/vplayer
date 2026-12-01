@@ -44,6 +44,9 @@ struct AppSettings {
     bool disc_menus = true;     // DVD and Blu-ray images start at their menu (the software path)
     std::string audio_language;     // ISO 639-1 ("en"); empty: the file's default track
     std::string subtitle_language;  // ISO 639-1; "any": the first track; empty: as the file says
+    // Text subtitles that are not UTF-8 and declare no encoding: an iconv name ("Windows-1251");
+    // empty: Automatic, from the subtitle or UI language (subtitle_encoding.hpp)
+    std::string subtitle_encoding;
     std::map<std::string, ViewPrefs> views;  // by screen
     int bar_opacity = 100;  // no longer used: the control bar is always opaque (kept for stored settings)
     int bar_margin = 0;    // its distance from the screen's bottom edge (0..160; 0: a band across the screen)

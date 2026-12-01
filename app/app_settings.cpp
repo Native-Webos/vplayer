@@ -173,6 +173,7 @@ std::string settings_json(const AppSettings &s) {
                           {"subtitles", subtitles_json(s.subtitles)}, {"audio_pcm", s.audio_pcm},
                           {"disc_menus", s.disc_menus},
                           {"audio_language", s.audio_language}, {"subtitle_language", s.subtitle_language},
+                          {"subtitle_encoding", s.subtitle_encoding},
                           {"views", views}, {"bar_opacity", s.bar_opacity}, {"bar_margin", s.bar_margin},
                           {"bar_hide_s", s.bar_hide_s}, {"skip_buttons", s.skip_buttons},
                           {"clock", clock_json(s.clock)}, {"ui_clock", ui_clock_json(s.ui_clock)},
@@ -192,6 +193,8 @@ AppSettings settings_from_json(const std::string &text) {
     if (auto it = j.find("audio_language"); it != j.end() && it->is_string()) s.audio_language = it->get<std::string>();
     if (auto it = j.find("subtitle_language"); it != j.end() && it->is_string())
         s.subtitle_language = it->get<std::string>();
+    if (auto it = j.find("subtitle_encoding"); it != j.end() && it->is_string())
+        s.subtitle_encoding = it->get<std::string>();
     if (auto it = j.find("views"); it != j.end() && it->is_object()) {
         for (const auto &[key, v] : it->items()) {
             if (!v.is_object()) continue;

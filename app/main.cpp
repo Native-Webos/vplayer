@@ -14,6 +14,7 @@
 #include "playlists_page.hpp"
 #include "root_usb.hpp"
 #include "search.hpp"
+#include "subtitle_encoding.hpp"
 #include "thumbnails.hpp"
 #include "tr.hpp"
 #include "pages.hpp"
@@ -562,6 +563,11 @@ class App : public wnk::app::Delegate {
         // and the audio track on the software path; the TV decoder path is told below.
         if (!settings_.subtitle_language.empty()) base.push_back(":sub-language=" + settings_.subtitle_language);
         if (!settings_.audio_language.empty()) base.push_back(":audio-language=" + settings_.audio_language);
+        // Text subtitles that are not UTF-8: VLC's subsdec reads them in this encoding on the software
+        // path, VlcSource on the TV decoder path (it reads the option back).
+        base.push_back(":subsdec-encoding=" + vplayer::resolve_subtitle_encoding(settings_.subtitle_encoding,
+                                                                                 settings_.subtitle_language,
+                                                                                 vplayer::catalog().locale().language));
         if (hw) {
             WNK_LOGI(kCat, "engine: hardware (TV decoder) for %s", e.name.c_str());
             auto hw = hw_;
@@ -862,6 +868,17 @@ class App : public wnk::app::Delegate {
                                                                                    : tr("Not set up"),
                                          [this](Ui &u) { set_up_subtitles(u); })
             .set_description(tr("Size, colour, outline and position: in the player, its panel's Player tab"));
+        {
+            std::vector<std::string> names;
+            for (const auto &e : vplayer::subtitle_encodings()) names.push_back(tr(e.label));
+            body.add<wnk::ui::Choice>(tr("Subtitle text encoding"), names,
+                                      vplayer::subtitle_encoding_index(settings_.subtitle_encoding), [this](Ui &, int i) {
+                                          settings_.subtitle_encoding =
+                                              vplayer::subtitle_encodings()[static_cast<size_t>(i)].name;
+                                          vplayer::save_settings(services_.ctx->store(), settings_, services_.ctx->pool());
+                                      })
+                .set_description(tr("For subtitle files that show the wrong letters. Automatic: from the subtitle language"));
+        }
         section(N_("Audio and languages"));
         body.add<wnk::ui::Choice>(tr("Audio to the TV"),
                                        std::vector<std::string>{tr("Automatic (as it is, or AC-3)"), tr("Always decoded (PCM)")},
