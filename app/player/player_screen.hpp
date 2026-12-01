@@ -121,6 +121,11 @@ class PlayerScreen : public wnk::ui::Screen {
     // The audio effects changed: applied live where the engine can, else the file reopens here.
     void apply_effects(wnk::ui::Ui &ui);
     void reopen_for_effects(wnk::ui::Ui &ui);
+    // The subtitle text encoding (Settings) changed: kept, and the file reopens here with it once the
+    // viewer stops stepping through the choices.
+    void change_subtitle_encoding(const std::string &name);
+    // Settings → Subtitle text encoding ("" Automatic).
+    std::string subtitle_encoding() const { return s_.settings != nullptr ? s_.settings->subtitle_encoding : std::string(); }
     void find_sidecars(const std::string &path);
     // "Load a subtitle file": the subtitle files in the playing file's folder (a share's too).
     void offer_subtitle_files(wnk::ui::Ui &ui);
@@ -179,6 +184,8 @@ class PlayerScreen : public wnk::ui::Screen {
     void on_descendant_focused(wnk::ui::Ui &ui, View *child, View *focused) override;
 
  private:
+    // The same file again from where it is, with its tracks and delays; `notice` as a toast.
+    void reopen(wnk::ui::Ui &ui, const std::string &notice);
     void start(wnk::ui::Ui &ui);           // opens queue_[index_]
     void stop_current();                   // releases the playback on a worker
     void apply_session();                  // settings that carry over, once the file plays
@@ -244,6 +251,7 @@ class PlayerScreen : public wnk::ui::Screen {
     float clock_s_ = 0;
     float speed_settle_s_ = 0;
     float effects_wait_s_ = 0;  // > 0: audio effects to reopen with once it runs out
+    float encoding_wait_s_ = 0;  // > 0: a subtitle encoding to reopen with once it runs out
     float history_s_ = 0;       // since the position was last remembered
     bool ended_ = false;        // this file played to its end
     bool resume_note_ = false;  // start_at_ms_ is a resume point: say so when it applies  // after a speed change, before checking what the engine plays

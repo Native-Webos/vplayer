@@ -13,6 +13,7 @@
 #include "thumbnails.hpp"
 
 #include "library.hpp"
+#include "subtitle_encoding.hpp"
 #include "tr.hpp"
 #include "player/clock_view.hpp"
 #include "ui/theme.hpp"
@@ -677,6 +678,12 @@ class PlayerPanel : public View {
                                          });
         delay.set_format(delay_text);
         delay.set_description(tr("Positive when the text comes too early"));
+        std::vector<std::string> encodings;
+        for (const auto &e : subtitle_encodings()) encodings.push_back(tr(e.label));
+        const int enc_at = subtitle_encoding_index(screen_.subtitle_encoding());
+        rows_->add<Choice>(tr("Text encoding"), encodings, enc_at, [this](Ui &, int i) {
+            screen_.change_subtitle_encoding(subtitle_encodings()[static_cast<size_t>(i)].name);
+        }).set_description(tr("When the letters are wrong; the file reopens here"));
     }
 
     void add_to_playlist(Ui &ui) {
@@ -1744,13 +1751,23 @@ void PlayerScreen::apply_effects(Ui &ui) {
 
 void PlayerScreen::reopen_for_effects(Ui &ui) {
     if (!playback_ || playback_->apply_audio_effects(settings_.effects())) return;
+    reopen(ui, tr("Applying the audio effects…"));
+}
+
+void PlayerScreen::reopen(Ui &ui, const std::string &notice) {
+    if (!playback_) return;
     start_at_ms_ = playback_->time_ms();
     reopen_ = Reopen{playback_->audio_track(), playback_->subtitle_track(), settings_.audio_delay_ms,
                      settings_.subtitle_delay_ms};
-    ui.toast(tr("Applying the audio effects…"));
+    ui.toast(notice);
     stop_current();
     start(ui);
     if (!playback_) reopen_.reset();
+}
+
+void PlayerScreen::change_subtitle_encoding(const std::string &name) {
+    if (s_.update_settings) s_.update_settings([name](AppSettings &a) { a.subtitle_encoding = name; });
+    encoding_wait_s_ = 0.8f;
 }
 
 void PlayerScreen::apply_speed() {
@@ -1770,6 +1787,7 @@ void PlayerScreen::go_to(Ui &ui, int delta) {
     stop_current();
     reopen_.reset();
     effects_wait_s_ = 0;  // the next file opens with the effects as they are
+    encoding_wait_s_ = 0;
     index_ = static_cast<size_t>(target);
     software_ = false;
     start(ui);
@@ -2066,6 +2084,12 @@ void PlayerScreen::update(Ui &ui, float dt) {
     if (effects_wait_s_ > 0 && (effects_wait_s_ -= dt) <= 0) {
         effects_wait_s_ = 0;
         reopen_for_effects(ui);
+        if (!playback_) return;
+    }
+    if (encoding_wait_s_ > 0 && (encoding_wait_s_ -= dt) <= 0) {
+        encoding_wait_s_ = 0;
+        effects_wait_s_ = 0;  // the reopened file takes the effects as they are
+        reopen(ui, tr("Reading the subtitles again…"));
         if (!playback_) return;
     }
 
