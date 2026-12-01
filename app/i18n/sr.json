@@ -688,5 +688,10 @@
     "one": "{n} DATOTEKA",
     "few": "{n} DATOTEKE",
     "other": "{n} DATOTEKA"
-  }
+  },
+  "Added to the queue": "Dodato u red",
+  "Add to the queue": "Dodaj u red",
+  "Paused": "Pauzirano",
+  "The music keeps playing. It is in the menu on the left; Stop ends it.": "Muzika nastavlja da svira. Nalazi se u meniju levo; Stop je zaustavlja.",
+  "The music stopped: next in the queue is a video.": "Muzika je zaustavljena: sledeće u redu je video."
 }

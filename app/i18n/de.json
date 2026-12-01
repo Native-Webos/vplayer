@@ -669,5 +669,10 @@
   "{n} FILE": {
     "one": "{n} DATEI",
     "other": "{n} DATEIEN"
-  }
+  },
+  "Added to the queue": "Zur Warteschlange hinzugefügt",
+  "Add to the queue": "Zur Warteschlange hinzufügen",
+  "Paused": "Pausiert",
+  "The music keeps playing. It is in the menu on the left; Stop ends it.": "Die Musik spielt weiter. Sie ist im Menü links; Stopp beendet sie.",
+  "The music stopped: next in the queue is a video.": "Die Musik wurde beendet: Als Nächstes in der Warteschlange kommt ein Video."
 }

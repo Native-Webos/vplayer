@@ -707,5 +707,10 @@
   "few": "{n} ФАЙЛИ",
   "many": "{n} ФАЙЛІВ",
   "other": "{n} ФАЙЛУ"
- }
+ },
+ "Added to the queue": "Додано до черги",
+ "Add to the queue": "Додати до черги",
+ "Paused": "Пауза",
+ "The music keeps playing. It is in the menu on the left; Stop ends it.": "Музика грає далі. Вона в меню ліворуч; Стоп її зупиняє.",
+ "The music stopped: next in the queue is a video.": "Музику зупинено: наступним у черзі йде відео."
 }

@@ -669,5 +669,10 @@
   "{n} FILE": {
     "one": "{n} FICHIER",
     "other": "{n} FICHIERS"
-  }
+  },
+  "Added to the queue": "Ajouté à la file d'attente",
+  "Add to the queue": "Ajouter à la file d'attente",
+  "Paused": "En pause",
+  "The music keeps playing. It is in the menu on the left; Stop ends it.": "La musique continue. Elle est dans le menu à gauche ; Stop l'arrête.",
+  "The music stopped: next in the queue is a video.": "La musique s'est arrêtée : la suite de la file est une vidéo."
 }
