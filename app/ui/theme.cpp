@@ -345,6 +345,11 @@ Tile::Tile(const TileSpec &spec) : Column(12), title_(spec.title), subtitle_(spe
         track.add<View>().set_width(Dim::fill(std::max(p, 0.001f))).set_height(Dim::fill()).set_background(col::accent, 3);
         track.add<View>().set_width(Dim::fill(std::max(1 - p, 0.001f)));
     }
+    if (spec.watched) {
+        auto &w = chips->add<Chip>(tr("Watched"), col::accent, 18);
+        w.set_color(col::on_accent);
+        w.set_align(Align::Start, Align::End);
+    }
     if (!spec.corner.empty()) {
         auto &c = chips->add<Chip>(spec.corner);
         c.set_align(Align::End, Align::End);
@@ -598,6 +603,11 @@ ListRow::ListRow(const TileSpec &spec)
         auto &b = line.add<Chip>(spec.badge, col::raised, 17);
         b.set_align(Align::Start, Align::Center);
         badge_ = &b;
+    }
+    if (spec.watched) {
+        auto &w = line.add<Chip>(tr("Watched"), col::accent, 17);
+        w.set_color(col::on_accent);
+        w.set_align(Align::Start, Align::Center);
     }
     auto &sub = line.add<Label>(spec.subtitle);
     sub.set_font_size(22);

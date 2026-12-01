@@ -152,6 +152,7 @@ struct TileSpec {
     std::string corner;        // bottom right, e.g. "4.2 GB"
     std::string meta;          // list view: the right-hand column ("12 Mar 2026 · 4.2 GB"); tiles ignore it
     float progress = -1;       // how far it was watched, 0..1: a bar along the bottom; < 0 for none
+    bool watched = false;      // played to its end: a "Watched" chip (bottom left; beside the badge in a list)
     // Options for this item (edit, delete): a "⋮" button at the top right, for the pointer; on a
     // MenuGrid, holding OK on the tile opens them too.
     wnk::ui::ClickHandler on_menu;
