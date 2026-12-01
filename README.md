@@ -22,6 +22,8 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 - DVD images and `VIDEO_TS` folders with their menus, driven by the remote
 - Seeking, jump to time, chapters and titles, speed from 0.25× to 4× with the pitch kept, frame by
   frame, A-B repeat, repeat, sleep timer, bookmarks, and resume with "Continue watching"
+- A queue in the player: shuffle (and back to the order it had), play a file now or next, move
+  files, take them out; "Play all" and "Shuffle" on any folder in Browse
 
 **Sources**
 
@@ -64,7 +66,7 @@ Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Aga
 TV and desktop VLC 3.0, it does not yet have:
 
 - Music that keeps playing while you browse, with a small player and a queue
-- Shuffle, "play next" and a queue you can reorder for videos (shuffle is in Music only)
+- Adding files from other folders to the queue while one plays ("play next" works within the queue)
 - A video library that groups videos and marks the watched ones; music by genre and a list of all songs
 - An audio track from another file, a second subtitle track, and stereo modes (mono, left, right, reversed)
 - Remote access from a phone (file upload and control)
