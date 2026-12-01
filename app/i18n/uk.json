@@ -712,5 +712,23 @@
  "Add to the queue": "Додати до черги",
  "Paused": "Пауза",
  "The music keeps playing. It is in the menu on the left; Stop ends it.": "Музика грає далі. Вона в меню ліворуч; Стоп її зупиняє.",
- "The music stopped: next in the queue is a video.": "Музику зупинено: наступним у черзі йде відео."
+ "The music stopped: next in the queue is a video.": "Музику зупинено: наступним у черзі йде відео.",
+ "Mark as not watched": "Позначити як непереглянуте",
+ "Mark as watched": "Позначити як переглянуте",
+ "Marked as not watched": "Позначено як непереглянуте",
+ "Marked as watched": "Позначено як переглянуте",
+ "Songs": "Пісні",
+ "Watched": "Переглянуто",
+ "{n} song": {
+  "one": "{n} пісня",
+  "few": "{n} пісні",
+  "many": "{n} пісень",
+  "other": "{n} пісні"
+ },
+ "{n} song, by name": {
+  "one": "{n} пісня, за назвою",
+  "few": "{n} пісні, за назвою",
+  "many": "{n} пісень, за назвою",
+  "other": "{n} пісні, за назвою"
+ }
 }

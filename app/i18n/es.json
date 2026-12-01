@@ -674,5 +674,19 @@
   "Add to the queue": "Añadir a la cola",
   "Paused": "En pausa",
   "The music keeps playing. It is in the menu on the left; Stop ends it.": "La música sigue sonando. Está en el menú de la izquierda; Stop la detiene.",
-  "The music stopped: next in the queue is a video.": "La música se detuvo: lo siguiente en la cola es un vídeo."
+  "The music stopped: next in the queue is a video.": "La música se detuvo: lo siguiente en la cola es un vídeo.",
+  "Mark as not watched": "Marcar como no visto",
+  "Mark as watched": "Marcar como visto",
+  "Marked as not watched": "Marcado como no visto",
+  "Marked as watched": "Marcado como visto",
+  "Songs": "Canciones",
+  "Watched": "Visto",
+  "{n} song": {
+    "one": "{n} canción",
+    "other": "{n} canciones"
+  },
+  "{n} song, by name": {
+    "one": "{n} canción, por nombre",
+    "other": "{n} canciones, por nombre"
+  }
 }

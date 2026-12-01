@@ -693,5 +693,21 @@
   "Add to the queue": "Dodaj u red",
   "Paused": "Pauzirano",
   "The music keeps playing. It is in the menu on the left; Stop ends it.": "Muzika nastavlja da svira. Nalazi se u meniju levo; Stop je zaustavlja.",
-  "The music stopped: next in the queue is a video.": "Muzika je zaustavljena: sledeće u redu je video."
+  "The music stopped: next in the queue is a video.": "Muzika je zaustavljena: sledeće u redu je video.",
+  "Mark as not watched": "Označi kao neodgledano",
+  "Mark as watched": "Označi kao odgledano",
+  "Marked as not watched": "Označeno kao neodgledano",
+  "Marked as watched": "Označeno kao odgledano",
+  "Songs": "Pesme",
+  "Watched": "Odgledano",
+  "{n} song": {
+    "one": "{n} pesma",
+    "few": "{n} pesme",
+    "other": "{n} pesama"
+  },
+  "{n} song, by name": {
+    "one": "{n} pesma, po nazivu",
+    "few": "{n} pesme, po nazivu",
+    "other": "{n} pesama, po nazivu"
+  }
 }
