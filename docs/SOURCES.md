@@ -7,7 +7,7 @@ are the package's complete corresponding source (GPL-3.0 §6). The package names
 | Part | Where | Pinned by |
 |---|---|---|
 | Pylon itself, build scripts, our VLC patches | this repository at the release tag, e.g. [`v0.1.0`](https://github.com/Native-Webos/vplayer/tree/v0.1.0) (GitHub's "Source code" archive of the release) | the tag |
-| webos-native-app-kit | <https://github.com/Native-Webos/webos-native-app-kit> | commit `KIT_REF` in the `Makefile` (`359b43747208c6954f36a4b1e0dd606750fa5055` at the time of writing) |
+| webos-native-app-kit | <https://github.com/Native-Webos/webos-native-app-kit> | commit `KIT_REF` in the `Makefile` (`c99eafc64fba34e4bf7640a422edf10542fbd4ed` at the time of writing) |
 | VLC 3.0.24 | <https://code.videolan.org/videolan/vlc>, also on <https://github.com/videolan/vlc> | tag `3.0.24`, commit `6de05adcbaf2e8b85fe86aad4169393098628119`; `libvlc/patches/vlc/` applied on top |
 | VLC's contribs (FFmpeg, libass, dav1d, …) | VideoLAN's contrib mirror <https://downloads.videolan.org/pub/contrib/>, else each project's own site, as VLC's build fetches them | `contrib/src/*/SHA512SUMS` in VLC's source (postproc: the git commit in its `.githash`) |
 
