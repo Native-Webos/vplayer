@@ -23,7 +23,7 @@
 
 namespace vplayer {
 
-enum class Tab : int { Video = 0, Music, Browse, Network, Playlists, Count };
+enum class Tab : int { Video = 0, Videos, Music, Browse, Network, Playlists, Count };
 
 // Where a play came from: the app's own screens, or another app's launch ({"play": ...}), after which
 // leaving the player quits Pylon (webOS returns to the app that launched it).

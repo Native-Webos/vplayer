@@ -10,6 +10,7 @@
 #include "app_settings.hpp"
 #include "library.hpp"
 #include "music_page.hpp"
+#include "videos_page.hpp"
 #include "network_page.hpp"
 #include "playlists_page.hpp"
 #include "root_usb.hpp"
@@ -200,7 +201,8 @@ class MainScreen : public Screen {
         // ---- the navigation rail ----
         std::vector<vui::NavRail::Item> items = {
             {"search", tr("Search"), "nav.search"},     {"home", tr("Home"), "nav.home"},
-            {"music", tr("Music"), "nav.music"},        {"browse", tr("Browse"), "nav.browse"},
+            {"videos", tr("Videos"), "nav.videos"},     {"music", tr("Music"), "nav.music"},
+            {"browse", tr("Browse"), "nav.browse"},
             {"network", tr("Network"), "nav.network"},  {"playlists", tr("Playlists"), "nav.playlists"},
         };
         rail_ = &row.add<vui::NavRail>(
@@ -227,6 +229,7 @@ class MainScreen : public Screen {
         stack.set_height(Dim::fill());
         stack.set_padding(Insets{64, vui::metric::screen_y, vui::metric::screen_x, 0});
         pages_[static_cast<size_t>(Tab::Video)] = &stack.add<vplayer::HomePage>(s_);
+        pages_[static_cast<size_t>(Tab::Videos)] = &stack.add<vplayer::VideosPage>(s_);
         pages_[static_cast<size_t>(Tab::Music)] = &stack.add<vplayer::MusicPage>(s_);
         browse_ = &stack.add<vplayer::BrowsePage>(s_);
         pages_[static_cast<size_t>(Tab::Browse)] = browse_;
