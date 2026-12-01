@@ -59,6 +59,7 @@ struct PlayerSettings {
     bool compressor = false, spatializer = false;
     int pitch = 0;               // semitones
     int visual = 0;              // visual_effect_names()
+    int stereo = AudioEffects::Stereo;
     AudioEffects effects() const {
         AudioEffects fx;
         fx.equalizer = equalizer;
@@ -70,6 +71,7 @@ struct PlayerSettings {
         fx.spatializer = spatializer;
         fx.pitch = pitch;
         fx.visual = visual;
+        fx.stereo = stereo;
         return fx;
     }
     AspectMode aspect = AspectMode::Fit;

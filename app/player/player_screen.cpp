@@ -633,6 +633,12 @@ class PlayerPanel : public View {
             screen_.settings().volume = 100 + i * 25;
             screen_.apply_effects(ui);
         });
+        rows_->add<Choice>(tr("Stereo mode"),
+                           std::vector<std::string>{tr("Stereo"), tr("Mono"), tr("Left only"), tr("Right only"), tr("Reversed")},
+                           st.stereo, [this](Ui &ui, int i) {
+                               screen_.settings().stereo = i;
+                               screen_.apply_effects(ui);
+                           }).set_description(tr("Mono mixes both sides together"));
         rows_->add<Toggle>(tr("Normalise loudness"), st.normalize, [this](Ui &ui, bool on) {
             screen_.settings().normalize = on;
             screen_.apply_effects(ui);
