@@ -45,6 +45,7 @@ struct Services {
     vplayer::opensubs::Account subtitles_account;
     std::shared_ptr<vplayer::opensubs::Client> subtitles;
     std::string subtitles_dir;
+    std::string tags_file;  // the music tags' cache (music.hpp: TagCache); empty: none kept
     std::function<void(const vplayer::opensubs::Account &)> set_subtitles_account;
     class Thumbnails *thumbnails = nullptr;  // video thumbnails, once libVLC runs (thumbnails.hpp)
     libvlc_instance_t *vlc = nullptr;        // once libVLC runs

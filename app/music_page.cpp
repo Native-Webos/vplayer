@@ -26,6 +26,8 @@ namespace metric = vplayer::ui::metric;
 namespace {
 constexpr const char *kCat = "music";
 constexpr float kPollSeconds = 2;
+constexpr size_t kTagChunk = 24;        // tracks per worker task
+constexpr size_t kTagSaveEvery = 240;   // tracks read between saves of the cache
 std::string file_url(const std::string &path) { return path.empty() ? std::string() : "file://" + path; }
 }  // namespace
 
@@ -60,6 +62,8 @@ MusicPage::MusicPage(Services &services) : s_(services) {
     message_->set_visible(false);
 }
 
+MusicPage::~MusicPage() { tag_cancel_.cancel(); }
+
 void MusicPage::apply_view_prefs(Ui &ui) {
     if (view_touched_) return;
     const ViewPrefs prefs = view_prefs(s_, "music");
@@ -83,7 +87,7 @@ void MusicPage::sort_albums() {
 }
 
 void MusicPage::apply_view(Ui &ui) {
-    if (view_ == Level::Album || view_ == Level::Songs) return;  // tracks: always a list
+    if (view_ == Level::Album || view_ == Level::Songs || view_ == Level::Genre) return;  // tracks: always a list
     items_->set_list(ui, view_ctl_->list());
     if (view_ != Level::Albums || view_ctl_->effective_sort() == sorted_) return;
     // Re-sorted: the same album keeps the focus (the first tiles stay first).
@@ -117,6 +121,8 @@ void MusicPage::update(Ui &ui, float dt) {
     poll_ += dt;
     if (poll_ < kPollSeconds || !scanned_) return;
     poll_ = 0;
+    if (tagging_ && view_ == Level::Albums && artist_ < 0 && !scanning_) count_->set_text(albums_count());
+    if (tags_need_vlc_ && !tagging_ && s_.vlc != nullptr) read_tags_start();  // libVLC runs now
     auto vols = media_volumes();
     auto unshared = unshared_volumes(tv_volumes(), vols);
     log_unshared(unshared);
@@ -128,6 +134,10 @@ void MusicPage::update(Ui &ui, float dt) {
         return;
     }
     volumes_ = std::move(vols);
+    tag_cancel_.cancel();  // other tracks now
+    ++tag_gen_;
+    tagging_ = false;
+    save_cache();
     show_albums(ui, 0);
     scan();
 }
@@ -146,8 +156,132 @@ void MusicPage::scan() {
             albums_ = std::move(albums);
             artists_ = group_artists(albums_);
             WNK_LOGI(kCat, "%zu albums, %zu artists", albums_.size(), artists_.size());
+            genres_.clear();
             show_albums(s_.ctx->ui(), 0);  // indexes changed: back to the start
+            read_tags_start();
         });
+}
+
+void MusicPage::read_tags_start() {
+    tag_cancel_.cancel();
+    tag_cancel_ = wnk::async::CancellationSource{};
+    const uint64_t gen = ++tag_gen_;
+    tagging_ = true;
+    tags_need_vlc_ = false;
+    if (!cache_loaded_) {  // the cache file first (once)
+        wnk::async::run_then_post<TagCache>(
+            s_.ctx->pool(), s_.ctx->dispatcher(), lifetime_.weak(), tag_cancel_.token(),
+            [file = s_.tags_file](const wnk::async::CancellationToken &) {
+                return file.empty() ? TagCache{} : load_tag_cache(file);
+            },
+            [this, gen](TagCache cache) {
+                if (gen != tag_gen_) return;
+                WNK_LOGI(kCat, "tag cache: %zu tracks", cache.size());
+                cache_ = std::move(cache);
+                cache_loaded_ = true;
+                read_tags_start();
+            });
+        return;
+    }
+    tag_todo_.clear();
+    tag_next_ = tag_saved_at_ = 0;
+    for (const auto &a : albums_)
+        for (const auto &t : a.tracks)
+            if (cached_tags(cache_, t) == nullptr) tag_todo_.push_back(t);
+    WNK_LOGI(kCat, "tags: %zu tracks to read", tag_todo_.size());
+    if (!tag_todo_.empty() && s_.vlc != nullptr) {  // the genres in the cache meanwhile
+        genres_ = group_genres(albums_, cache_);
+        if (view_ == Level::Albums && artist_ < 0) {
+            const bool had = s_.ctx->ui().has_focus_within(items_);
+            const size_t at = items_->focused_index(), lead = lead_;
+            show_albums(s_.ctx->ui(), 0);
+            if (had) items_->focus_index(s_.ctx->ui(), at < lead ? at : at + lead_ - lead);
+        }
+    }
+    read_tags_next();
+}
+
+void MusicPage::read_tags_next() {
+    if (tag_next_ >= tag_todo_.size() || s_.vlc == nullptr) {
+        tags_need_vlc_ = tag_next_ < tag_todo_.size();
+        tags_done();
+        return;
+    }
+    const size_t end = std::min(tag_next_ + kTagChunk, tag_todo_.size());
+    std::vector<std::string> paths;
+    for (size_t k = tag_next_; k < end; ++k) paths.push_back(tag_todo_[k].path);
+    wnk::async::run_then_post<std::vector<TrackTags>>(
+        s_.ctx->pool(), s_.ctx->dispatcher(), lifetime_.weak(), tag_cancel_.token(),
+        [vlc = hold_vlc(s_.vlc), paths](const wnk::async::CancellationToken &cancel) {
+            return read_tags(vlc.get(), paths, [&cancel] { return cancel.cancelled(); });
+        },
+        [this, gen = tag_gen_, end](std::vector<TrackTags> tags) {
+            if (gen != tag_gen_ || tags.size() != end - tag_next_) return;
+            for (size_t k = 0; k < tags.size(); ++k) cache_tags(&cache_, tag_todo_[tag_next_ + k], std::move(tags[k]));
+            tag_next_ = end;
+            cache_dirty_ = true;
+            if (tag_next_ - tag_saved_at_ >= kTagSaveEvery) {
+                tag_saved_at_ = tag_next_;
+                save_cache();
+            }
+            read_tags_next();
+        });
+}
+
+void MusicPage::tags_done() {
+    tagging_ = false;
+    save_cache();
+    genres_ = group_genres(albums_, cache_);
+    WNK_LOGI(kCat, "%zu genres", genres_.size());
+    Ui &ui = s_.ctx->ui();
+    const bool had = ui.has_focus_within(items_);
+    const size_t at = items_->focused_index();
+    if (view_ == Level::Albums && artist_ < 0) {
+        const size_t lead = lead_;
+        show_albums(ui, 0);
+        if (had) items_->focus_index(ui, at < lead ? at : at + lead_ - lead);  // the same tile
+    } else if (view_ == Level::Genres) {
+        show_genres(ui, had ? at : 0);
+    }
+}
+
+void MusicPage::save_cache() {
+    if (s_.tags_file.empty() || !cache_dirty_) return;
+    cache_dirty_ = false;
+    auto copy = std::make_shared<TagCache>(cache_);
+    const uint64_t seq = ++save_seq_;
+    s_.ctx->pool().submit([copy, seq, file = s_.tags_file, state = save_state_](const wnk::async::CancellationToken &) {
+        std::lock_guard<std::mutex> lock(state->mu);
+        if (seq <= state->written) return;
+        if (!save_tag_cache(file, *copy)) WNK_LOGW(kCat, "tag cache not saved");
+        state->written = seq;
+    });
+}
+
+std::vector<MusicPage::Lead> MusicPage::leads_for(int artist) const {
+    if (albums_.empty()) return {};
+    if (artist >= 0) return {Lead::PlayAll};
+    std::vector<Lead> out = {Lead::Shuffle, Lead::Songs};
+    if (artists_.size() > 1) out.push_back(Lead::Artists);
+    if (!genres_.empty() || (tagging_ && s_.vlc != nullptr)) out.push_back(Lead::Genres);
+    return out;
+}
+
+size_t MusicPage::lead_index(Lead l) const {
+    const auto leads = leads_for(-1);
+    const auto it = std::find(leads.begin(), leads.end(), l);
+    return it == leads.end() ? 0 : static_cast<size_t>(it - leads.begin());
+}
+
+std::string MusicPage::albums_count() const {
+    size_t tracks = 0;
+    for (const size_t i : listed_) tracks += albums_[i].tracks.size();
+    std::string text = trn("{n} album", "{n} albums", static_cast<int64_t>(listed_.size())) + " · " +
+                       trn("{n} track", "{n} tracks", static_cast<int64_t>(tracks));
+    if (tagging_ && artist_ < 0 && !tag_todo_.empty() && s_.vlc != nullptr)
+        text += " · " + tr("reading tags, {percent} %",
+                           {{"percent", std::to_string(tag_next_ * 100 / tag_todo_.size())}});
+    return text;
 }
 
 void MusicPage::add_crumb(Ui &ui, const std::string &text, bool current) {
@@ -164,44 +298,56 @@ void MusicPage::show_albums(Ui &ui, size_t focus, int artist) {
     artist_ = artist >= 0 && artist < static_cast<int>(artists_.size()) ? artist : -1;
     crumbs_->clear_children();
     listed_.clear();
-    size_t tracks = 0;
     if (artist_ < 0) {
         add_crumb(ui, tr("Music"), true);
         for (size_t i = 0; i < albums_.size(); ++i) listed_.push_back(i);
-        lead_ = albums_.empty() ? 0 : artists_.size() > 1 ? 3 : 2;  // Shuffle all, Songs, Artists
     } else {
         add_crumb(ui, tr("Music"), false);
         add_crumb(ui, tr("Artists"), false);
         add_crumb(ui, artists_[static_cast<size_t>(artist_)].name, true);
         listed_ = artists_[static_cast<size_t>(artist_)].albums;
-        lead_ = 1;  // Play all
     }
-    for (const size_t i : listed_) tracks += albums_[i].tracks.size();
+    leads_ = leads_for(artist_);
+    lead_ = leads_.size();
     view_ctl_->set_visible(true);
     view_ctl_->set_dates_available(std::any_of(listed_.begin(), listed_.end(), [this](size_t i) { return albums_[i].newest_s > 0; }));
     sort_albums();
-    if (!scanning_ || artist_ >= 0)
-        count_->set_text(trn("{n} album", "{n} albums", static_cast<int64_t>(listed_.size())) + " · " +
-                         trn("{n} track", "{n} tracks", static_cast<int64_t>(tracks)));
+    if (!scanning_ || artist_ >= 0) count_->set_text(albums_count());
     const size_t n = listed_.empty() ? 0 : listed_.size() + lead_;
     const int64_t now = static_cast<int64_t>(std::time(nullptr));
     items_->set_specs(ui, n, [this, now](size_t i) {
         TileSpec t;
         if (i < lead_) {
-            if (i == 0) {
-                t.title = artist_ < 0 ? tr("Shuffle all") : tr("Play all");
-                t.subtitle = artist_ < 0 ? tr("Every track on your drives") : tr("Every album, in order");
+            switch (leads_[i]) {
+            case Lead::Shuffle:
+                t.title = tr("Shuffle all");
+                t.subtitle = tr("Every track on your drives");
                 t.icon_url = ui::icon("music");
-            } else if (i == 1) {
+                break;
+            case Lead::PlayAll:
+                t.title = tr("Play all");
+                t.subtitle = tr("Every album, in order");
+                t.icon_url = ui::icon("music");
+                break;
+            case Lead::Songs: {
                 size_t n = 0;
                 for (const auto &a : albums_) n += a.tracks.size();
                 t.title = tr("Songs");
                 t.subtitle = trn("{n} song, by name", "{n} songs, by name", static_cast<int64_t>(n));
                 t.icon_url = ui::icon("playlist");
-            } else {
+                break;
+            }
+            case Lead::Artists:
                 t.title = tr("Artists");
                 t.subtitle = trn("{n} artist", "{n} artists", static_cast<int64_t>(artists_.size()));
                 t.icon_url = ui::icon("music");
+                break;
+            case Lead::Genres:
+                t.title = tr("Genres");
+                t.subtitle = tagging_ ? tr("Reading the tracks' tags…")
+                                      : trn("{n} genre", "{n} genres", static_cast<int64_t>(genres_.size()));
+                t.icon_url = ui::icon("music");
+                break;
             }
             t.tint = col::accent_tint;
             return t;
@@ -267,8 +413,13 @@ void MusicPage::show_album(Ui &ui, size_t index) {
     tags_.assign(a.tracks.size(), TrackTags{});
     order_.resize(a.tracks.size());
     for (size_t k = 0; k < order_.size(); ++k) order_[k] = k;
-    // Titles, numbers and lengths from the tracks' tags, read on a worker (libVLC).
-    if (s_.vlc != nullptr) {
+    // Titles, numbers and lengths from the tracks' tags: the cache's, else read on a worker (libVLC).
+    bool all_cached = !a.tracks.empty();
+    for (size_t k = 0; k < a.tracks.size(); ++k) {
+        if (const TrackTags *t = cached_tags(cache_, a.tracks[k])) tags_[k] = *t; else all_cached = false;
+    }
+    if (all_cached) order_ = tag_order(tags_);
+    if (!all_cached && s_.vlc != nullptr) {
         std::vector<std::string> paths;
         for (const auto &tr : a.tracks) paths.push_back(tr.path);
         const int which = album_;
@@ -279,6 +430,8 @@ void MusicPage::show_album(Ui &ui, size_t index) {
             },
             [this, which](std::vector<TrackTags> tags) {
                 if (album_ != which || tags.size() != tags_.size()) return;  // another album meanwhile
+                for (size_t k = 0; k < tags.size(); ++k) cache_tags(&cache_, albums_[static_cast<size_t>(which)].tracks[k], tags[k]);
+                cache_dirty_ = true;
                 tags_ = std::move(tags);
                 order_ = tag_order(tags_);
                 Ui &u = s_.ctx->ui();
@@ -342,32 +495,116 @@ void MusicPage::show_songs(Ui &ui, size_t focus) {
     if (!songs_.empty()) items_->focus_index(ui, std::min(focus, songs_.size() - 1));
 }
 
+void MusicPage::show_genres(Ui &ui, size_t focus) {
+    view_ = Level::Genres;
+    album_ = -1;
+    artist_ = -1;
+    crumbs_->clear_children();
+    add_crumb(ui, tr("Music"), false);
+    add_crumb(ui, tr("Genres"), true);
+    count_->set_text(trn("{n} genre", "{n} genres", static_cast<int64_t>(genres_.size())));
+    view_ctl_->set_visible(true);
+    view_ctl_->set_dates_available(false);
+    items_->set_specs(ui, genres_.size(), [this](size_t i) {
+        const Genre &g = genres_[i];
+        TileSpec t;
+        t.title = g.name;
+        t.subtitle = trn("{n} song", "{n} songs", static_cast<int64_t>(g.tracks.size()));
+        // The first album with a cover stands for the genre.
+        for (const auto &[al, tk] : g.tracks)
+            if (!albums_[al].cover.empty()) {
+                t.image_url = file_url(albums_[al].cover);
+                break;
+            }
+        if (t.image_url.empty()) t.icon_url = ui::icon("music");
+        t.tint = ui::tint_for(g.name);
+        return t;
+    }, view_ctl_->list());
+    message_->set_text(tagging_ ? tr("Reading the tracks' tags…") : tr("No genres in the tracks' tags."));
+    message_->set_visible(genres_.empty());
+    if (!genres_.empty()) items_->focus_index(ui, std::min(focus, genres_.size() - 1));
+}
+
+void MusicPage::show_genre(Ui &ui, size_t genre, size_t focus) {
+    if (genre >= genres_.size()) return;
+    view_ = Level::Genre;
+    genre_ = static_cast<int>(genre);
+    genre_tracks_ = genres_[genre].tracks;  // kept as shown, whatever a later tag pass finds
+    crumbs_->clear_children();
+    add_crumb(ui, tr("Music"), false);
+    add_crumb(ui, tr("Genres"), false);
+    add_crumb(ui, genres_[genre].name, true);
+    count_->set_text(trn("{n} song", "{n} songs", static_cast<int64_t>(genre_tracks_.size())));
+    view_ctl_->set_visible(false);  // a list, in album order
+    items_->set_specs(ui, genre_tracks_.size() + 1, [this](size_t i) {
+        TileSpec t;
+        if (i == 0) {
+            t.title = tr("Shuffle");
+            t.subtitle = trn("{n} song", "{n} songs", static_cast<int64_t>(genre_tracks_.size()));
+            t.icon_url = ui::icon("music");
+            t.tint = col::accent_tint;
+            return t;
+        }
+        const Album &al = albums_[genre_tracks_[i - 1].first];
+        const auto &f = al.tracks[genre_tracks_[i - 1].second];
+        const TrackTags *tg = cached_tags(cache_, f);
+        t.title = tg && !tg->title.empty() ? tg->title : display_name(f.name);
+        const std::string artist = tg && !tg->artist.empty() ? tg->artist : al.artist;
+        const std::string album = tg && !tg->album.empty() ? tg->album : al.title;
+        t.subtitle = artist.empty() ? album : artist + " · " + album;
+        if (tg && tg->duration_ms > 0) t.corner = clock_text(tg->duration_ms);
+        if (al.cover.empty()) t.icon_url = ui::icon("music"); else t.image_url = file_url(al.cover);
+        t.tint = ui::tint_for(al.folder);
+        return t;
+    }, true);
+    message_->set_visible(false);
+    items_->focus_index(ui, std::min(focus, genre_tracks_.size()));
+}
+
 void MusicPage::activate(Ui &ui, size_t i) {
     if (view_ == Level::Artists) {
         if (i < artists_.size()) show_albums(ui, 0, static_cast<int>(i));
         return;
     }
-    if (view_ == Level::Albums) {
-        if (i == 0 && lead_ > 0) {  // shuffle everything, or play the artist's albums in order
-            std::vector<platform::FileEntry> all;
-            for (const size_t k : listed_) all.insert(all.end(), albums_[k].tracks.begin(), albums_[k].tracks.end());
-            if (all.empty()) return;
-            // Shuffle: from a random track (the Queue tab can put them back in order).
-            const bool shuffle = artist_ < 0;
+    if (view_ == Level::Genres) {
+        if (i < genres_.size()) show_genre(ui, i, 0);
+        return;
+    }
+    if (view_ == Level::Genre) {  // Shuffle, or the list from the song chosen
+        if (genre_tracks_.empty()) return;
+        std::vector<platform::FileEntry> queue;
+        for (const auto &[al, tk] : genre_tracks_) queue.push_back(albums_[al].tracks[tk]);
+        if (i == 0) {
             std::mt19937 rng{std::random_device{}()};
-            const size_t first = shuffle ? std::uniform_int_distribution<size_t>(0, all.size() - 1)(rng) : 0;
-            s_.play_queue(std::move(all), first, shuffle);
+            const size_t first = std::uniform_int_distribution<size_t>(0, queue.size() - 1)(rng);
+            s_.play_queue(std::move(queue), first, true);
+        } else if (i - 1 < queue.size()) {
+            s_.play_queue(std::move(queue), i - 1, false);
+        }
+        return;
+    }
+    if (view_ == Level::Albums) {
+        if (i < lead_) {
+            switch (leads_[i]) {
+            case Lead::Shuffle:
+            case Lead::PlayAll: {  // shuffle everything, or play the artist's albums in order
+                std::vector<platform::FileEntry> all;
+                for (const size_t k : listed_) all.insert(all.end(), albums_[k].tracks.begin(), albums_[k].tracks.end());
+                if (all.empty()) return;
+                // Shuffle: from a random track (the Queue tab can put them back in order).
+                const bool shuffle = leads_[i] == Lead::Shuffle;
+                std::mt19937 rng{std::random_device{}()};
+                const size_t first = shuffle ? std::uniform_int_distribution<size_t>(0, all.size() - 1)(rng) : 0;
+                s_.play_queue(std::move(all), first, shuffle);
+                return;
+            }
+            case Lead::Songs: show_songs(ui, 0); return;
+            case Lead::Artists: show_artists(ui, 0); return;
+            case Lead::Genres: show_genres(ui, 0); return;
+            }
             return;
         }
-        if (i == 1 && artist_ < 0) {
-            show_songs(ui, 0);
-            return;
-        }
-        if (i == 2 && lead_ == 3) {
-            show_artists(ui, 0);
-            return;
-        }
-        if (i >= lead_ && i - lead_ < listed_.size()) show_album(ui, listed_[i - lead_]);
+        if (i - lead_ < listed_.size()) show_album(ui, listed_[i - lead_]);
         return;
     }
     if (view_ == Level::Songs) {  // the list from the song chosen
@@ -386,19 +623,23 @@ void MusicPage::activate(Ui &ui, size_t i) {
 }
 
 bool MusicPage::on_action(Ui &ui, const input::ActionEvent &e) {
-    if (view_ != Level::Album && view_ != Level::Songs && view_ctl_->handle_key(ui, e)) return true;  // Green: view; Yellow: sort
+    if (view_ != Level::Album && view_ != Level::Songs && view_ != Level::Genre && view_ctl_->handle_key(ui, e)) return true;  // Green: view; Yellow: sort
     if (e.action != input::Action::Back || (view_ == Level::Albums && artist_ < 0)) return Page::on_action(ui, e);
     if (e.phase != input::Phase::Press) return true;
-    // Back retraces: album → its list, artist's albums → artists, artists → all albums.
+    // Back retraces: album → its list, artist's albums → artists, genre → genres, the rest → all albums.
     if (view_ == Level::Album) {
         const size_t at = static_cast<size_t>(std::find(listed_.begin(), listed_.end(), static_cast<size_t>(album_)) - listed_.begin());
         show_albums(ui, at + lead_, artist_);
     } else if (view_ == Level::Albums) {
         show_artists(ui, static_cast<size_t>(artist_));
     } else if (view_ == Level::Songs) {
-        show_albums(ui, 1);
+        show_albums(ui, lead_index(Lead::Songs));
+    } else if (view_ == Level::Genre) {
+        show_genres(ui, static_cast<size_t>(genre_));
+    } else if (view_ == Level::Genres) {
+        show_albums(ui, lead_index(Lead::Genres));
     } else {
-        show_albums(ui, 2);
+        show_albums(ui, lead_index(Lead::Artists));
     }
     return true;
 }

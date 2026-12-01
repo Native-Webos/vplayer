@@ -414,6 +414,7 @@ class App : public wnk::app::Delegate {
 
         services_.ctx = &ctx;
         services_.history = &history_;
+        if (const std::string d = app_dir_for(ctx, "tags"); !d.empty()) services_.tags_file = d + "/tags.json";
         services_.settings = &settings_;
         services_.update_settings = [this](const std::function<void(vplayer::AppSettings &)> &change) {
             change(settings_);
