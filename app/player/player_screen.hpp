@@ -9,6 +9,7 @@
 //          Subtitles track (or off), delay, load a subtitle file from the folder
 //          Video     aspect ratio, zoom, deinterlace, picture adjustments, video track
 //          Playback  speed, chapters, A-B repeat, repeat, play next automatically, sleep timer
+//          Queue     shuffle, and the files to play: play one now or next, move it, take it out
 //          Info      codecs, sizes, bitrates, frames shown and dropped
 //          Player    the control bar's opacity, distance from the screen's edge and how long it
 //                    stays (1..10 s with nothing pressed), how text subtitles look, the clock in a
@@ -24,6 +25,7 @@
 
 #include "clock_look.hpp"
 #include "pages.hpp"
+#include "play_queue.hpp"
 #include "player/playback.hpp"
 #include "player/video_view.hpp"
 
@@ -107,12 +109,16 @@ class PlayerScreen : public wnk::ui::Screen {
     uint64_t opened() const { return opened_; }  // another value: another file (or the same reopened)
     PlayerSettings &settings() { return settings_; }
     VideoView &video() { return *video_; }
-    const wnk::platform::FileEntry &current() const { return queue_[index_]; }
+    const wnk::platform::FileEntry &current() const { return queue_.current(); }
     void toggle_pause(wnk::ui::Ui &ui);
     void skip(wnk::ui::Ui &ui, int64_t delta_ms);
-    void go_to(wnk::ui::Ui &ui, int delta);  // next (+1) / previous (-1) file
-    bool has_next() const { return index_ + 1 < queue_.size(); }
-    bool has_previous() const { return index_ > 0; }
+    void go_to(wnk::ui::Ui &ui, int delta);  // next (+1) / previous (-1) file in the queue
+    bool has_next() const { return queue_.has_next(); }
+    bool has_previous() const { return queue_.has_previous(); }
+    // The queue (the panel's Queue tab changes it): after a change, queue_changed() updates the bar.
+    PlayQueue &queue() { return queue_; }
+    void queue_changed();
+    void play_at(wnk::ui::Ui &ui, size_t index);  // the queue's file at `index`, now
     void open_panel(wnk::ui::Ui &ui, int tab);
     void close_panel(wnk::ui::Ui &ui);
     // The picture's aspect mode, zoom and crop (settings()) to the view and the engine.
@@ -175,7 +181,7 @@ class PlayerScreen : public wnk::ui::Screen {
     // The bar's, the subtitles' and the clock's look back to the defaults (the same tab), applied and
     // stored at once.
     void reset_player_look(wnk::ui::Ui &ui);
-    // Opens the panel on `tab` (0 audio … 4 info, 5 player) once the file plays: launch parameter "panel".
+    // Opens the panel on `tab` (0 audio … 4 queue, 5 info, 6 player) once the file plays: launch parameter "panel".
     void open_panel_when_playing(int tab) { pending_panel_ = tab; }
     // Starts the first file at `ms` once it plays (launch parameter "at"; later: resume points).
     void start_at(int64_t ms) { start_at_ms_ = ms; }
@@ -186,7 +192,7 @@ class PlayerScreen : public wnk::ui::Screen {
  private:
     // The same file again from where it is, with its tracks and delays; `notice` as a toast.
     void reopen(wnk::ui::Ui &ui, const std::string &notice);
-    void start(wnk::ui::Ui &ui);           // opens queue_[index_]
+    void start(wnk::ui::Ui &ui);           // opens queue_.current()
     void stop_current();                   // releases the playback on a worker
     void apply_session();                  // settings that carry over, once the file plays
     void show_controls(wnk::ui::Ui &ui, bool focus_play);
@@ -202,8 +208,7 @@ class PlayerScreen : public wnk::ui::Screen {
     Services &s_;
     wnk::ui::Navigator &nav_;
     Opener open_;
-    std::vector<wnk::platform::FileEntry> queue_;
-    size_t index_;
+    PlayQueue queue_;
     std::unique_ptr<Playback> playback_;
     PlayerSettings settings_;
     wnk::app::WakeLock wake_;

@@ -706,13 +706,13 @@ class App : public wnk::app::Delegate {
         }
         // {"settings": true}: open Settings (for checking it on a TV without a remote).
         if (auto it = j.find("settings"); it != j.end() && it->is_boolean() && it->get<bool>()) show_settings(ctx.ui());
-        // {"panel": "audio" | "subtitles" | "video" | "playback" | "info" | "player"}: open the player's
+        // {"panel": "audio" | "subtitles" | "video" | "playback" | "queue" | "info" | "player"}: open the player's
         // panel on that tab once the file plays (with "play"; for checking the panel on a TV without a
         // remote).
         if (auto it = j.find("panel"); it != j.end() && it->is_string()) {
             const std::string t = it->get<std::string>();
-            const char *tabs[] = {"audio", "subtitles", "video", "playback", "info", "player"};
-            for (int i = 0; i < 6; ++i)
+            const char *tabs[] = {"audio", "subtitles", "video", "playback", "queue", "info", "player"};
+            for (int i = 0; i < 7; ++i)
                 if (t == tabs[i]) pending_panel_ = i;
         }
         if (auto it = j.find("play"); it != j.end() && it->is_string()) {

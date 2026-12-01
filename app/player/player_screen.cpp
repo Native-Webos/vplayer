@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <random>
 #include <ctime>
 #include <sys/stat.h>
 #include <utility>
@@ -303,7 +304,7 @@ class OptionRow : public FormRow {
             render::TextStyle s;
             s.font = ui.theme().regular;
             s.size = ui.theme().small_size;
-            s.color = ui.fade(col::muted);
+            s.color = ui.fade(colours(ui).text_muted);  // dark on the focused row's white
             const float w = r.measure_text(s, detail_);
             r.draw_text(s, {right - w, area.y + (area.h - r.line_height(s)) / 2 + r.ascent(s)}, detail_);
         }
@@ -367,7 +368,7 @@ class ColourChoice : public Choice {
 
 class PlayerPanel : public View {
  public:
-    enum Tab { TabAudio = 0, TabSubtitles, TabVideo, TabPlayback, TabInfo, TabPlayer };
+    enum Tab { TabAudio = 0, TabSubtitles, TabVideo, TabPlayback, TabQueue, TabInfo, TabPlayer };
 
     explicit PlayerPanel(PlayerScreen &screen) : screen_(screen) {
         set_width(Dim::fixed(kWidth));
@@ -384,7 +385,7 @@ class PlayerPanel : public View {
         strip.set_background(col::background, 32);
         strip.set_padding(Insets{18, 32, 18, 32});
         tabs_ = &strip.add<ui::SideTabs>(std::vector<std::string>{tr("Audio"), tr("Subtitles"), tr("Video"), tr("Playback"),
-                                                                  tr("Info"), tr("Player")},
+                                                                  tr("Queue"), tr("Info"), tr("Player")},
                                          [this](Ui &ui, int t) { show_tab(ui, t, false); });
         tabs_->set_width(Dim::fill());
         auto &scroll = row.add<ScrollView>();
@@ -402,6 +403,12 @@ class PlayerPanel : public View {
     void update(Ui &ui, float dt) override {
         View::update(ui, dt);
         follow_tracks(ui, dt);
+        // A queue row to focus once the dialog that changed the queue has gone (it gives the focus
+        // back to the row it was opened from, which the change rebuilt).
+        if (queue_focus_ >= 0 && ui.dialog_count() == 0) {
+            focus_queue_row(ui, static_cast<size_t>(queue_focus_));
+            queue_focus_ = -1;
+        }
         if (!visible() || tab_ != TabInfo) return;
         info_s_ += dt;
         if (info_s_ >= 1) {
@@ -411,8 +418,9 @@ class PlayerPanel : public View {
     }
 
     void show_tab(Ui &ui, int t, bool focus_rows) {
-        static const char *const names[] = {"audio", "subtitles", "video", "playback", "info", "player"};
+        static const char *const names[] = {"audio", "subtitles", "video", "playback", "queue", "info", "player"};
         tab_ = t;
+        moving_ = -1;
         tabs_->set_selected(t);
         if (t >= 0 && t <= TabPlayer) WNK_LOGI(kCat, "panel tab %s", names[t]);
         // The control bar shows behind the panel only while the Player tab's bar rows have the focus
@@ -442,6 +450,7 @@ class PlayerPanel : public View {
     static constexpr float kWidth = 1120, kTabsWidth = 240;
 
     bool on_action(Ui &ui, const input::ActionEvent &e) override {
+        if (moving_ >= 0 && moving(ui, e)) return true;
         if (e.action == input::Action::Back) {
             if (is_press(e)) screen_.close_panel(ui);
             return true;
@@ -490,6 +499,10 @@ class PlayerPanel : public View {
         rows_->clear_children();
         if (tab_ == TabPlayer) {  // the player's own look: no playback needed
             build_player();
+            return;
+        }
+        if (tab_ == TabQueue) {
+            build_queue();
             return;
         }
         Playback *p = screen_.playback();
@@ -974,6 +987,112 @@ class PlayerPanel : public View {
         }
     }
 
+    // The queue: shuffle, then its files, the playing one marked. OK on a file offers to play it now
+    // or next, to move it (Up and Down then move it, OK or Back puts it down) or to take it out.
+    void build_queue() {
+        PlayQueue &q = screen_.queue();
+        rows_->add<Toggle>(tr("Shuffle"), q.shuffled(), [this](Ui &ui, bool on) {
+            PlayQueue &queue = screen_.queue();
+            queue.set_shuffle(on, std::random_device{}());
+            screen_.queue_changed();
+            refresh(ui);
+            ui.toast(on ? tr("Shuffled: this file first, the others in a random order")
+                        : tr("Back in the order they had"));
+        }).set_description(tr("The other files in a random order; off: back in their order"));
+        section(q.size() == 1 ? tr("1 FILE") : tr("{count} FILES", {{"count", std::to_string(q.size())}}));
+        queue_rows_ = rows_->children().size();
+        for (size_t i = 0; i < q.size(); ++i) {
+            std::string detail;
+            if (static_cast<long>(i) == moving_) {
+                detail = tr("Up and Down move it, OK puts it here");
+            } else if (i == q.index()) {
+                detail = tr("Playing");
+            } else if (i == q.index() + 1) {
+                detail = tr("Next");
+            }
+            rows_->add<OptionRow>(display_name(q.at(i).name), i == q.index(), [this, i](Ui &ui) { queue_options(ui, i); },
+                                  detail);
+        }
+    }
+
+    void focus_queue_row(Ui &ui, size_t i) {
+        if (tab_ != TabQueue) return;
+        rebuild(ui);
+        const size_t row = queue_rows_ + std::min(i, screen_.queue().empty() ? size_t{0} : screen_.queue().size() - 1);
+        if (row < rows_->children().size()) ui.focus(rows_->children()[row].get());
+    }
+
+    void queue_options(Ui &ui, size_t i) {
+        if (moving_ >= 0) {  // OK while moving puts the file down
+            moving_ = -1;
+            focus_queue_row(ui, i);
+            return;
+        }
+        PlayQueue &q = screen_.queue();
+        if (i >= q.size()) return;
+        const bool playing = i == q.index();
+        auto d = std::make_unique<Dialog>(display_name(q.at(i).name),
+                                          playing ? tr("Playing now") : tr("In the queue, {index} of {count}",
+                                                                           {{"index", std::to_string(i + 1)},
+                                                                            {"count", std::to_string(q.size())}}));
+        if (!playing) {
+            d->add_button(tr("Play now"), [this, i](Ui &u) {
+                screen_.play_at(u, i);
+                queue_focus_ = static_cast<int>(i);
+            });
+            if (i != q.index() + 1)
+                d->add_button(tr("Play next"), [this, i](Ui &u) {
+                    PlayQueue &queue = screen_.queue();
+                    if (!queue.play_next(i)) return;
+                    screen_.queue_changed();
+                    queue_focus_ = static_cast<int>(queue.index() + 1);
+                    u.toast(tr("Plays next"));
+                });
+        }
+        if (q.size() > 1)
+            d->add_button(tr("Move"), [this, i](Ui &) {
+                moving_ = static_cast<int>(i);
+                queue_focus_ = static_cast<int>(i);
+            });
+        if (!playing)
+            d->add_button(tr("Remove"), [this, i](Ui &u) {
+                PlayQueue &queue = screen_.queue();
+                if (!queue.remove(i)) return;
+                screen_.queue_changed();
+                queue_focus_ = static_cast<int>(i);
+                u.toast(tr("Removed from the queue"));
+            });
+        d->add_button(tr("Cancel"));
+        d->set_panel_width(1240);  // the five buttons in one row
+        ui.show_dialog(std::move(d));
+    }
+
+    // A file being moved: Up and Down move it, OK and Back put it down; the rest of the panel waits.
+    bool moving(Ui &ui, const input::ActionEvent &e) {
+        using input::Action;
+        if (tab_ != TabQueue) {
+            moving_ = -1;
+            return false;
+        }
+        if (e.action == Action::Back) {
+            if (is_press(e)) {
+                const auto at = static_cast<size_t>(moving_);
+                moving_ = -1;
+                focus_queue_row(ui, at);
+            }
+            return true;
+        }
+        if (e.action != Action::Up && e.action != Action::Down) return e.action == Action::Left || e.action == Action::Right;
+        if (e.phase == input::Phase::Release) return true;
+        const int delta = e.action == Action::Up ? -1 : +1;
+        if (screen_.queue().move(static_cast<size_t>(moving_), delta)) {
+            moving_ += delta;
+            screen_.queue_changed();
+        }
+        focus_queue_row(ui, static_cast<size_t>(moving_));
+        return true;
+    }
+
     // The player's own look (kept in the settings, for every file): the control bar and how text
     // subtitles look. Each change shows at once.
     void build_player() {
@@ -1101,6 +1220,9 @@ class PlayerPanel : public View {
     Column *rows_ = nullptr;
     std::vector<View *> bar_rows_;  // the Player tab's control bar rows
     int tab_ = 0;
+    int moving_ = -1;        // the Queue tab's file being moved
+    int queue_focus_ = -1;   // the Queue tab's row to focus once its dialog has gone
+    size_t queue_rows_ = 0;  // rows_'s child index of the first file
     float info_s_ = 0;
     Pick audio_pick_, spu_pick_, video_pick_;
     Shown shown_;
@@ -1111,8 +1233,7 @@ class PlayerPanel : public View {
 
 PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std::vector<platform::FileEntry> queue,
                            size_t index)
-    : Screen("player"), s_(services), nav_(nav), open_(std::move(open)), queue_(std::move(queue)),
-      index_(std::min(index, queue_.empty() ? size_t{0} : queue_.size() - 1)) {
+    : Screen("player"), s_(services), nav_(nav), open_(std::move(open)), queue_(std::move(queue), index) {
     set_background(render::kBlack);
     video_ = &add<VideoView>(nullptr);
     video_->name = "player.video";
@@ -1419,7 +1540,7 @@ void PlayerScreen::on_hide(Ui &ui) {
 void PlayerScreen::start(Ui &ui) {
     if (queue_.empty()) return;
     leave_notice_.clear();  // an earlier file's error is not this one's
-    const auto &e = queue_[index_];
+    const auto &e = queue_.current();
     playback_ = open_(e, software_, settings_.effects());
     if (!playback_) {
         ui.toast(tr("Cannot open {name}", {{"name", e.name}}));
@@ -1451,12 +1572,6 @@ void PlayerScreen::start(Ui &ui) {
         const std::string cover = pick_cover(images);
         art_->set_url(cover.empty() ? ui::icon("music") : "file://" + cover);
     }
-    const std::string folder = e.path.substr(0, e.path.rfind('/'));
-    std::string sub = folder.substr(folder.rfind('/') + 1);
-    if (queue_.size() > 1)
-        sub = tr("{folder} · {index} of {count}",
-                 {{"folder", sub}, {"index", std::to_string(index_ + 1)}, {"count", std::to_string(queue_.size())}});
-    subtitle_->set_text(sub);
     format_->set_visible(false);
     if (!reopen_) {  // a new file: no delays, no A-B (a reopened one keeps them)
         settings_.audio_delay_ms = settings_.subtitle_delay_ms = 0;
@@ -1474,15 +1589,14 @@ void PlayerScreen::start(Ui &ui) {
     }
     applied_ = reported_ = false;
     in_menu_ = menu_skipped_ = false;
-    prev_btn_->set_enabled(has_previous());
-    next_btn_->set_enabled(has_next());
-    WNK_LOGI(kCat, "open %zu/%zu: %s", index_ + 1, queue_.size(), loggable(e.path).c_str());
+    queue_changed();  // the bar's previous/next and "3 of 12"
+    WNK_LOGI(kCat, "open %zu/%zu: %s", queue_.index() + 1, queue_.size(), loggable(e.path).c_str());
 }
 
 // Where this file stopped, for its resume point and "Continue watching".
 void PlayerScreen::remember_position() {
     if (!playback_ || s_.history == nullptr || !reported_ || queue_.empty()) return;
-    const auto &e = queue_[index_];
+    const auto &e = queue_.current();
     HistoryEntry h;
     h.path = e.path;
     h.name = e.name;
@@ -1513,7 +1627,7 @@ void PlayerScreen::take_snapshot(Ui &ui) {
     char stamp[32];
     const std::time_t now = std::time(nullptr);
     std::strftime(stamp, sizeof stamp, "%Y-%m-%d %H.%M.%S", std::localtime(&now));
-    const std::string file = folder + "/" + display_name(queue_[index_].name) + " " + clock_text(playback_->time_ms()) + " " + stamp + ".png";
+    const std::string file = folder + "/" + display_name(queue_.current().name) + " " + clock_text(playback_->time_ms()) + " " + stamp + ".png";
     std::string safe = file;
     for (size_t i = folder.size() + 1; i < safe.size(); ++i)
         if (safe[i] == ':' || safe[i] == '/') safe[i] = '.';  // FAT drives refuse ':'
@@ -1525,7 +1639,7 @@ void PlayerScreen::take_snapshot(Ui &ui) {
 void PlayerScreen::restart_file(Ui &ui) {
     if (!playback_) return;
     playback_->seek_ms(0);
-    if (s_.history != nullptr && !queue_.empty()) s_.history->restart(queue_[index_].path, s_.ctx->pool());
+    if (s_.history != nullptr && !queue_.empty()) s_.history->restart(queue_.current().path, s_.ctx->pool());
     history_s_ = 0;
     ui.toast(tr("From the beginning."));
 }
@@ -1542,7 +1656,7 @@ void PlayerScreen::stop_current() {
 void PlayerScreen::apply_session() {
     // What carries over from the previous file, once this one plays (track lists exist by then).
     applied_ = true;
-    if (!queue_.empty()) find_sidecars(queue_[index_].path);  // playing: any sign-in has happened
+    if (!queue_.empty()) find_sidecars(queue_.current().path);  // playing: any sign-in has happened
     apply_speed();
     playback_->apply_audio_effects(settings_.effects());  // live parts (the rest came with the open)
     if (settings_.deinterlace > 0) playback_->set_deinterlace(kDeinterlace[settings_.deinterlace]);
@@ -1560,7 +1674,7 @@ void PlayerScreen::apply_session() {
 
 void PlayerScreen::offer_subtitle_files(Ui &ui) {
     if (queue_.empty()) return;
-    const std::string path = queue_[index_].path;
+    const std::string path = queue_.current().path;
     const uint64_t which = opened_;
     auto show = [this, which](Ui &u, std::vector<std::pair<std::string, std::string>> files) {  // name, path
         WNK_LOGI(kCat, "subtitle files in the folder: %zu%s", files.size(), which != opened_ || !playback_ ? " (too late)" : "");
@@ -1622,7 +1736,7 @@ void PlayerScreen::download_subtitles(Ui &ui) {
     for (const auto &l : langs) names.emplace_back(tr(l.name));
     auto choice = std::make_shared<int>(at);
     auto d = std::make_unique<Dialog>(tr("Download subtitles"),
-                                      tr("From OpenSubtitles, for {name}.", {{"name", display_name(queue_[index_].name)}}));
+                                      tr("From OpenSubtitles, for {name}.", {{"name", display_name(queue_.current().name)}}));
     d->body().add<Choice>(tr("Language"), names, at, [choice](Ui &, int i) { *choice = i; });
     d->add_button(tr("Search"), [this, choice](Ui &u) { search_subtitles(u, languages()[static_cast<size_t>(*choice)].code); });
     d->add_button(tr("Cancel"));
@@ -1631,7 +1745,7 @@ void PlayerScreen::download_subtitles(Ui &ui) {
 
 void PlayerScreen::search_subtitles(Ui &ui, const std::string &language) {
     if (!s_.subtitles || queue_.empty()) return;
-    const auto &e = queue_[index_];
+    const auto &e = queue_.current();
     const uint64_t which = opened_;
     ui.toast(tr("Searching OpenSubtitles…"));
     wnk::async::run_then_post<std::pair<std::vector<opensubs::Result>, std::string>>(
@@ -1780,19 +1894,37 @@ void PlayerScreen::apply_speed() {
 }
 
 void PlayerScreen::go_to(Ui &ui, int delta) {
-    const long target = static_cast<long>(index_) + delta;
+    const long target = static_cast<long>(queue_.index()) + delta;
     if (target < 0 || target >= static_cast<long>(queue_.size())) {
         ui.toast(delta > 0 ? tr("This is the last file in the folder.") : tr("This is the first file in the folder."));
         return;
     }
+    play_at(ui, static_cast<size_t>(target));
+    show_controls(ui, false);
+}
+
+void PlayerScreen::play_at(Ui &ui, size_t index) {
+    if (index >= queue_.size()) return;
     stop_current();
     reopen_.reset();
     effects_wait_s_ = 0;  // the next file opens with the effects as they are
     encoding_wait_s_ = 0;
-    index_ = static_cast<size_t>(target);
+    queue_.go_to(index);
     software_ = false;
     start(ui);
-    show_controls(ui, false);
+}
+
+void PlayerScreen::queue_changed() {
+    prev_btn_->set_enabled(has_previous());
+    next_btn_->set_enabled(has_next());
+    if (queue_.empty()) return;
+    const std::string &path = queue_.current().path;
+    const std::string folder = path.substr(0, path.rfind('/'));
+    std::string sub = folder.substr(folder.rfind('/') + 1);
+    if (queue_.size() > 1)
+        sub = tr("{folder} · {index} of {count}",
+                 {{"folder", sub}, {"index", std::to_string(queue_.index() + 1)}, {"count", std::to_string(queue_.size())}});
+    subtitle_->set_text(sub);
 }
 
 void PlayerScreen::on_descendant_focused(Ui &ui, View *child, View *focused) {
@@ -1964,7 +2096,7 @@ void PlayerScreen::ended(Ui &ui) {
     }
     if (settings_.repeat == 2 && queue_.size() > 1) {
         stop_current();
-        index_ = 0;
+        queue_.go_to(0);
         start(ui);
         return;
     }
