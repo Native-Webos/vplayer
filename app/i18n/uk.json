@@ -766,5 +766,12 @@
  },
  "Reading the tracks' tags…": "Читання тегів треків…",
  "No genres in the tracks' tags.": "У тегах треків немає жанрів.",
- "reading tags, {percent} %": "читання тегів, {percent} %"
+ "reading tags, {percent} %": "читання тегів, {percent} %",
+ "Stereo mode": "Режим стерео",
+ "Stereo": "Стерео",
+ "Mono": "Моно",
+ "Left only": "Лише лівий",
+ "Right only": "Лише правий",
+ "Reversed": "Канали переставлено",
+ "Mono mixes both sides together": "Моно змішує обидві сторони"
 }

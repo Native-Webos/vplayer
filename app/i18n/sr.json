@@ -741,5 +741,12 @@
   },
   "Reading the tracks' tags…": "Čitanje tagova pesama…",
   "No genres in the tracks' tags.": "Tagovi pesama ne navode žanrove.",
-  "reading tags, {percent} %": "čitanje tagova, {percent} %"
+  "reading tags, {percent} %": "čitanje tagova, {percent} %",
+  "Stereo mode": "Stereo režim",
+  "Stereo": "Stereo",
+  "Mono": "Mono",
+  "Left only": "Samo levo",
+  "Right only": "Samo desno",
+  "Reversed": "Zamenjeno",
+  "Mono mixes both sides together": "Mono meša obe strane"
 }

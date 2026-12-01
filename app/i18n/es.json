@@ -716,5 +716,12 @@
   },
   "Reading the tracks' tags…": "Leyendo las etiquetas de las pistas…",
   "No genres in the tracks' tags.": "Las etiquetas de las pistas no indican géneros.",
-  "reading tags, {percent} %": "leyendo etiquetas, {percent} %"
+  "reading tags, {percent} %": "leyendo etiquetas, {percent} %",
+  "Stereo mode": "Modo estéreo",
+  "Stereo": "Estéreo",
+  "Mono": "Mono",
+  "Left only": "Solo izquierdo",
+  "Right only": "Solo derecho",
+  "Reversed": "Invertido",
+  "Mono mixes both sides together": "Mono mezcla ambos lados"
 }

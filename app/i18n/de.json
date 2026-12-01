@@ -716,5 +716,12 @@
   },
   "Reading the tracks' tags…": "Die Tags der Titel werden gelesen…",
   "No genres in the tracks' tags.": "Die Tags der Titel nennen keine Genres.",
-  "reading tags, {percent} %": "Tags werden gelesen, {percent} %"
+  "reading tags, {percent} %": "Tags werden gelesen, {percent} %",
+  "Stereo mode": "Stereomodus",
+  "Stereo": "Stereo",
+  "Mono": "Mono",
+  "Left only": "Nur links",
+  "Right only": "Nur rechts",
+  "Reversed": "Vertauscht",
+  "Mono mixes both sides together": "Mono mischt beide Seiten"
 }
