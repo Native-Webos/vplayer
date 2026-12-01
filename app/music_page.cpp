@@ -83,7 +83,7 @@ void MusicPage::sort_albums() {
 }
 
 void MusicPage::apply_view(Ui &ui) {
-    if (view_ == Level::Album) return;  // tracks: always a list
+    if (view_ == Level::Album || view_ == Level::Songs) return;  // tracks: always a list
     items_->set_list(ui, view_ctl_->list());
     if (view_ != Level::Albums || view_ctl_->effective_sort() == sorted_) return;
     // Re-sorted: the same album keeps the focus (the first tiles stay first).
@@ -168,7 +168,7 @@ void MusicPage::show_albums(Ui &ui, size_t focus, int artist) {
     if (artist_ < 0) {
         add_crumb(ui, tr("Music"), true);
         for (size_t i = 0; i < albums_.size(); ++i) listed_.push_back(i);
-        lead_ = albums_.empty() ? 0 : artists_.size() > 1 ? 2 : 1;  // Shuffle all, Artists
+        lead_ = albums_.empty() ? 0 : artists_.size() > 1 ? 3 : 2;  // Shuffle all, Songs, Artists
     } else {
         add_crumb(ui, tr("Music"), false);
         add_crumb(ui, tr("Artists"), false);
@@ -192,6 +192,12 @@ void MusicPage::show_albums(Ui &ui, size_t focus, int artist) {
                 t.title = artist_ < 0 ? tr("Shuffle all") : tr("Play all");
                 t.subtitle = artist_ < 0 ? tr("Every track on your drives") : tr("Every album, in order");
                 t.icon_url = ui::icon("music");
+            } else if (i == 1) {
+                size_t n = 0;
+                for (const auto &a : albums_) n += a.tracks.size();
+                t.title = tr("Songs");
+                t.subtitle = trn("{n} song, by name", "{n} songs, by name", static_cast<int64_t>(n));
+                t.icon_url = ui::icon("playlist");
             } else {
                 t.title = tr("Artists");
                 t.subtitle = trn("{n} artist", "{n} artists", static_cast<int64_t>(artists_.size()));
@@ -305,6 +311,37 @@ void MusicPage::show_tracks(Ui &ui) {
     }, true);
 }
 
+void MusicPage::show_songs(Ui &ui, size_t focus) {
+    view_ = Level::Songs;
+    album_ = -1;
+    artist_ = -1;
+    crumbs_->clear_children();
+    add_crumb(ui, tr("Music"), false);
+    add_crumb(ui, tr("Songs"), true);
+    songs_.clear();
+    for (size_t a = 0; a < albums_.size(); ++a)
+        for (size_t k = 0; k < albums_[a].tracks.size(); ++k) songs_.emplace_back(a, k);
+    std::stable_sort(songs_.begin(), songs_.end(), [this](const auto &x, const auto &y) {
+        return platform::natural_less(display_name(albums_[x.first].tracks[x.second].name),
+                                      display_name(albums_[y.first].tracks[y.second].name));
+    });
+    count_->set_text(trn("{n} song", "{n} songs", static_cast<int64_t>(songs_.size())));
+    view_ctl_->set_visible(false);  // a list, by name
+    items_->set_specs(ui, songs_.size(), [this](size_t i) {
+        const Album &al = albums_[songs_[i].first];
+        const auto &f = al.tracks[songs_[i].second];
+        TileSpec t;
+        t.title = display_name(f.name);
+        t.subtitle = al.artist.empty() ? al.title : al.title + " · " + al.artist;
+        t.meta = extension_upper(f.name) + " · " + format_bytes(f.size);
+        if (al.cover.empty()) t.icon_url = ui::icon("music"); else t.image_url = file_url(al.cover);
+        t.tint = ui::tint_for(al.folder);
+        return t;
+    }, true);
+    message_->set_visible(false);
+    if (!songs_.empty()) items_->focus_index(ui, std::min(focus, songs_.size() - 1));
+}
+
 void MusicPage::activate(Ui &ui, size_t i) {
     if (view_ == Level::Artists) {
         if (i < artists_.size()) show_albums(ui, 0, static_cast<int>(i));
@@ -322,11 +359,22 @@ void MusicPage::activate(Ui &ui, size_t i) {
             s_.play_queue(std::move(all), first, shuffle);
             return;
         }
-        if (i == 1 && lead_ == 2) {
+        if (i == 1 && artist_ < 0) {
+            show_songs(ui, 0);
+            return;
+        }
+        if (i == 2 && lead_ == 3) {
             show_artists(ui, 0);
             return;
         }
         if (i >= lead_ && i - lead_ < listed_.size()) show_album(ui, listed_[i - lead_]);
+        return;
+    }
+    if (view_ == Level::Songs) {  // the list from the song chosen
+        if (i >= songs_.size()) return;
+        std::vector<platform::FileEntry> queue;
+        for (const auto &[al, tk] : songs_) queue.push_back(albums_[al].tracks[tk]);
+        s_.play_queue(std::move(queue), i, false);
         return;
     }
     // The album in the order shown, from the track chosen.
@@ -338,7 +386,7 @@ void MusicPage::activate(Ui &ui, size_t i) {
 }
 
 bool MusicPage::on_action(Ui &ui, const input::ActionEvent &e) {
-    if (view_ != Level::Album && view_ctl_->handle_key(ui, e)) return true;  // Green: view; Yellow: sort
+    if (view_ != Level::Album && view_ != Level::Songs && view_ctl_->handle_key(ui, e)) return true;  // Green: view; Yellow: sort
     if (e.action != input::Action::Back || (view_ == Level::Albums && artist_ < 0)) return Page::on_action(ui, e);
     if (e.phase != input::Phase::Press) return true;
     // Back retraces: album → its list, artist's albums → artists, artists → all albums.
@@ -347,8 +395,10 @@ bool MusicPage::on_action(Ui &ui, const input::ActionEvent &e) {
         show_albums(ui, at + lead_, artist_);
     } else if (view_ == Level::Albums) {
         show_artists(ui, static_cast<size_t>(artist_));
-    } else {
+    } else if (view_ == Level::Songs) {
         show_albums(ui, 1);
+    } else {
+        show_albums(ui, 2);
     }
     return true;
 }

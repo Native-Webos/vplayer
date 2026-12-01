@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Music tab: the albums on the drives (music.hpp: a folder of audio files, its artwork when the
-// folder has a cover image), "Shuffle all" first; an album shows its tracks, and a track plays with
-// the rest of the album after it. Back returns to the albums. Drives are scanned on a worker when
+// folder has a cover image), "Shuffle all", "Songs" and "Artists" first; an album shows its tracks, and
+// a track plays with the rest of the album after it; Songs lists every track by name, and one plays
+// with the rest of the list after it. Back returns to the albums. Drives are scanned on a worker when
 // the tab is shown and when drives come or go.
 #pragma once
 
@@ -31,6 +32,7 @@ class MusicPage : public Page {
     void add_crumb(wnk::ui::Ui &ui, const std::string &text, bool current);
     void show_album(wnk::ui::Ui &ui, size_t album);
     void show_tracks(wnk::ui::Ui &ui);
+    void show_songs(wnk::ui::Ui &ui, size_t focus);
     void activate(wnk::ui::Ui &ui, size_t i);
     std::string empty_text() const;  // the note when no album shows
 
@@ -40,7 +42,7 @@ class MusicPage : public Page {
     std::vector<wnk::platform::RemovableVolume> unshared_;  // mounted by the TV, not shared with the app
     std::vector<Album> albums_;
     bool scanned_ = false, scanning_ = false;
-    enum class Level : uint8_t { Albums, Artists, Album };
+    enum class Level : uint8_t { Albums, Artists, Album, Songs };
     Level view_ = Level::Albums;
     int album_ = -1;   // the album shown, -1: none
     int artist_ = -1;  // the artist whose albums show (or whose album), -1: all albums
@@ -49,6 +51,8 @@ class MusicPage : public Page {
     size_t lead_ = 0;             // tiles before the albums (Shuffle all, Artists / Play all)
     std::vector<TrackTags> tags_;   // of the album shown, once read
     std::vector<size_t> order_;     // its tracks in tag order
+    // Songs: every track, by name (album index, track index).
+    std::vector<std::pair<size_t, size_t>> songs_;
     float poll_ = 0;
     SortMode sorted_ = SortMode::Name;  // the order listed_ is in
     bool view_touched_ = false;
