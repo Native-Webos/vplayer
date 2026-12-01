@@ -82,6 +82,27 @@ bool set_player_address(libvlc_media_player_t *mp, const char *name, void *value
     if (var_Type(obj, name) == 0 && var_Create(obj, name, VLC_VAR_ADDRESS) != VLC_SUCCESS) return false;
     return var_SetAddress(obj, name, value) == VLC_SUCCESS;
 }
+bool set_stereo_options(libvlc_media_player_t *mp, const AudioEffects &fx) {
+    if (mp == nullptr) return false;
+    vlc_object_t *obj = reinterpret_cast<vlc_object_t *>(mp);
+    switch (fx.stereo) {
+    case AudioEffects::Mono:
+    case AudioEffects::LeftOnly:
+    case AudioEffects::RightOnly: {
+        // Stereo out (not the 1-channel "downmix"), both sides the mix (-1) or the side kept (0, 1).
+        if (var_Type(obj, "sout-mono-downmix") == 0 && var_Create(obj, "sout-mono-downmix", VLC_VAR_BOOL) != VLC_SUCCESS)
+            return false;
+        var_SetBool(obj, "sout-mono-downmix", false);
+        const int keep = fx.stereo == AudioEffects::Mono ? -1 : fx.stereo == AudioEffects::LeftOnly ? 0 : 1;
+        return set_player_int(mp, "sout-mono-channel", keep);
+    }
+    case AudioEffects::Reversed:  // left in to right out (remap's index 2) and right in to left (0)
+        return set_player_int(mp, "aout-remap-channel-left", 2) && set_player_int(mp, "aout-remap-channel-right", 0);
+    default:
+        return true;
+    }
+}
+
 libvlc_equalizer_t *make_equalizer(const AudioEffects &fx) {
     if (fx.equalizer < 0) return nullptr;
     if (fx.equalizer != AudioEffects::kCustomEqualizer)
@@ -101,6 +122,7 @@ bool set_player_int(libvlc_media_player_t *, const char *, int64_t) { return fal
 int set_vout_int(libvlc_media_player_t *, const char *, int64_t) { return 0; }
 bool set_player_address(libvlc_media_player_t *, const char *, void *) { return false; }
 bool set_player_visualisation(libvlc_media_player_t *, const char *) { return false; }
+bool set_stereo_options(libvlc_media_player_t *, const AudioEffects &) { return false; }
 #endif
 
 }  // namespace vplayer

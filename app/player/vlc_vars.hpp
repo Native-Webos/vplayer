@@ -34,6 +34,9 @@ int set_vout_int(libvlc_media_player_t *mp, const char *name, int64_t value);
 // An address (a callback) the same way: "vmem-sar" (libvlc/patches/vlc/0008), which the video
 // output calls with the source's sample aspect ratio.
 bool set_player_address(libvlc_media_player_t *mp, const char *name, void *value);
+// The stereo mode's filter settings (AudioEffects::stereo: the mono filter's "pseudo mono" with the
+// side to keep, the remap filter's swapped sides), on the player before play. False without libVLC.
+bool set_stereo_options(libvlc_media_player_t *mp, const AudioEffects &fx);
 // A visualisation of the sound for files without video ("spectrum", "scope", ...; "" for none), on
 // the player's audio output; it applies at once. False when the player has no audio output.
 bool set_player_visualisation(libvlc_media_player_t *mp, const char *effect);

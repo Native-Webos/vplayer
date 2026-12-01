@@ -111,6 +111,7 @@ class VlcPlayback final : public Playback {
             if (!set_player_audio_filters(mp_, filters)) WNK_LOGW(kCat, "vlc: audio filters %s not set", filters.c_str());
             if (effects.pitch != 0 && !set_player_option(mp_, "pitch-shift", static_cast<float>(effects.pitch)))
                 WNK_LOGW(kCat, "vlc: pitch not set");
+            if (!set_stereo_options(mp_, effects)) WNK_LOGW(kCat, "vlc: stereo mode not set");
         }
         if (libvlc_media_player_play(mp_) != 0) error_ = tr("libVLC refused to play it");
         WNK_LOGI(kCat, "vlc: play %s", loggable(mrl).c_str());
@@ -327,7 +328,8 @@ class VlcPlayback final : public Playback {
     // Equalizer and volume change live; the other effects are filters chosen at open, and with any
     // on, libVLC's equalizer call would drop them: the equalizer then changes by reopening.
     bool apply_audio_effects(const AudioEffects &fx) override {
-        if (fx.filter_chain() != opened_.filter_chain() || fx.pitch != opened_.pitch) return false;
+        if (fx.filter_chain() != opened_.filter_chain() || fx.pitch != opened_.pitch || fx.stereo != opened_.stereo)
+            return false;
         if (!fx.filter_chain().empty() && !fx.same_equalizer(opened_)) return false;
         if (fx.visual != opened_.visual) set_visualisation(fx.visual);  // live
         // Only what changed (an unchanged equalizer set again would drop the other filters). The

@@ -557,6 +557,7 @@ bool VlcSource::start_player(std::string *error) {
         WNK_LOGW(kCat, "gain not set");
     if (mp != nullptr && effects_.pitch != 0 && !set_player_option(mp, "pitch-shift", static_cast<float>(effects_.pitch)))
         WNK_LOGW(kCat, "pitch not set");
+    if (mp != nullptr && !set_stereo_options(mp, effects_)) WNK_LOGW(kCat, "stereo mode not set");
     {
         std::lock_guard<std::mutex> lock(player_mu_);
         mp_ = mp;
