@@ -1413,6 +1413,7 @@ void PlayerScreen::on_hide(Ui &ui) {
     Screen::on_hide(ui);
     if (s_.thumbnails != nullptr) s_.thumbnails->set_paused(false);
     ui.set_clear_color(std::nullopt);
+    ui.set_toast_span(0, 0);  // the panel may have been open
 }
 
 void PlayerScreen::start(Ui &ui) {
@@ -1831,6 +1832,8 @@ void PlayerScreen::open_panel(Ui &ui, int tab) {
     panel_->set_visible(true);
     // The subtitles move into the picture left of the panel, rather than under it.
     subs_->set_translation({-(PlayerPanel::kWidth + ui::metric::screen_y) / 2, 0});
+    // Toasts too: in the picture left of the panel, not over its rows.
+    ui.set_toast_span(0, ui.canvas().w - PlayerPanel::kWidth - ui::metric::screen_y);
     panel_->show_tab(ui, tab, true);
     controls_ = true;
     catcher_->set_enabled(false);  // the focus is in the panel now
@@ -1841,6 +1844,7 @@ void PlayerScreen::close_panel(Ui &ui) {
     store_player_look();
     panel_->set_visible(false);
     subs_->set_translation({0, 0});
+    ui.set_toast_span(0, 0);
     overlay_->set_visible(true);
     show_controls(ui, false);
     ui.focus(panel_opener_ && panel_opener_ != catcher_ ? panel_opener_ : static_cast<View *>(play_));
