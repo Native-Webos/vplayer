@@ -39,7 +39,7 @@ TTY         := $(shell [ -t 0 ] && echo -it)
 
 # The webOS native app kit, pinned. KIT=/abs/path mounts a local checkout instead.
 KIT_REPO    ?= https://github.com/Native-Webos/webos-native-app-kit.git
-KIT_REF     ?= 1c6a7436eec8f82c9dd2b6e03acdb8ac60c71261
+KIT_REF     ?= 359b43747208c6954f36a4b1e0dd606750fa5055
 VLC_VERSION ?= 3.0.24
 # Where VLC comes from (github.com/videolan/vlc.git is VideoLAN's own copy). The contribs' tarballs
 # come from VideoLAN's mirror or each project's site, as VLC's build fetches them; CONTRIB_MIRROR=<URL>
