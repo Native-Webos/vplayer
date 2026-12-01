@@ -1914,6 +1914,8 @@ void PlayerScreen::play_at(Ui &ui, size_t index) {
     start(ui);
 }
 
+void PlayerScreen::shuffle_queue() { queue_.set_shuffle(true, std::random_device{}()); }
+
 void PlayerScreen::queue_changed() {
     prev_btn_->set_enabled(has_previous());
     next_btn_->set_enabled(has_next());

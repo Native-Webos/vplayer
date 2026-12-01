@@ -52,8 +52,9 @@ struct Services {
     std::function<void(const std::string &folder)> browse_to;  // Browse tab, at that folder
     std::function<void(const wnk::platform::FileEntry &)> play;
     // Opens the player on queue[index], with the queue for previous/next (network folders: the
-    // entries' paths are libVLC addresses).
-    std::function<void(std::vector<wnk::platform::FileEntry> queue, size_t index)> play_queue;
+    // entries' paths are libVLC addresses); `shuffle`: queue[index] first, the rest in a random order
+    // (the Queue tab turns it off again).
+    std::function<void(std::vector<wnk::platform::FileEntry> queue, size_t index, bool shuffle)> play_queue;
     std::function<void()> open_stream;  // the Network tab's "Open a network stream" dialog
 };
 

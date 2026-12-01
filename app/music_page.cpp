@@ -315,8 +315,11 @@ void MusicPage::activate(Ui &ui, size_t i) {
             std::vector<platform::FileEntry> all;
             for (const size_t k : listed_) all.insert(all.end(), albums_[k].tracks.begin(), albums_[k].tracks.end());
             if (all.empty()) return;
-            if (artist_ < 0) std::shuffle(all.begin(), all.end(), std::mt19937{std::random_device{}()});
-            s_.play_queue(std::move(all), 0);
+            // Shuffle: from a random track (the Queue tab can put them back in order).
+            const bool shuffle = artist_ < 0;
+            std::mt19937 rng{std::random_device{}()};
+            const size_t first = shuffle ? std::uniform_int_distribution<size_t>(0, all.size() - 1)(rng) : 0;
+            s_.play_queue(std::move(all), first, shuffle);
             return;
         }
         if (i == 1 && lead_ == 2) {
@@ -331,7 +334,7 @@ void MusicPage::activate(Ui &ui, size_t i) {
     if (i >= a.tracks.size()) return;
     std::vector<platform::FileEntry> queue;
     for (const size_t k : order_) queue.push_back(a.tracks[k]);
-    s_.play_queue(std::move(queue), i);
+    s_.play_queue(std::move(queue), i, false);
 }
 
 bool MusicPage::on_action(Ui &ui, const input::ActionEvent &e) {

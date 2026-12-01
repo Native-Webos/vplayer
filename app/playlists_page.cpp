@@ -245,7 +245,7 @@ void PlaylistsPage::show_list(Ui &ui, Playlist list, const std::string &error) {
         return;
     }
     if (list.is_stream) {  // an HLS address: it plays
-        s_.play_queue({to_file_entry({list_name_, list_location_, NetEntry::Kind::Media, {}})}, 0);
+        s_.play_queue({to_file_entry({list_name_, list_location_, NetEntry::Kind::Media, {}})}, 0, false);
         show_root(ui, true);
         return;
     }
@@ -345,7 +345,7 @@ void PlaylistsPage::activate(Ui &ui, size_t i) {
                                                                                          : platform::FileKind::Video;
                 queue.push_back(std::move(e));
             }
-            s_.play_queue(std::move(queue), i);
+            s_.play_queue(std::move(queue), i, false);
             return;
         }
     }

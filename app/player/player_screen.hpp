@@ -119,6 +119,7 @@ class PlayerScreen : public wnk::ui::Screen {
     PlayQueue &queue() { return queue_; }
     void queue_changed();
     void play_at(wnk::ui::Ui &ui, size_t index);  // the queue's file at `index`, now
+    void shuffle_queue();  // before it starts: its file first, the rest in a random order
     void open_panel(wnk::ui::Ui &ui, int tab);
     void close_panel(wnk::ui::Ui &ui);
     // The picture's aspect mode, zoom and crop (settings()) to the view and the engine.

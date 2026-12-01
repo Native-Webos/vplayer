@@ -344,7 +344,7 @@ void NetworkPage::activate(Ui &ui, size_t i) {
         if (x.mrl == e.mrl) index = queue.size();
         queue.push_back(to_file_entry(x));
     }
-    s_.play_queue(std::move(queue), index);
+    s_.play_queue(std::move(queue), index, false);
 }
 
 bool NetworkPage::on_action(Ui &ui, const input::ActionEvent &e) {
@@ -455,7 +455,7 @@ void NetworkPage::play_url(Ui &ui, const std::string &url) {
     remember_url(&places_, url);
     save_places();
     if (folder_.empty()) show_root(ui, true);
-    s_.play_queue({to_file_entry(e)}, 0);
+    s_.play_queue({to_file_entry(e)}, 0, false);
 }
 
 void NetworkPage::ask_url(Ui &ui) {

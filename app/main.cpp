@@ -433,8 +433,8 @@ class App : public wnk::app::Delegate {
         services_.show_tab = [this, &ctx](Tab t) { main_->go(ctx.ui(), t); };
         services_.browse_to = [this, &ctx](const std::string &folder) { main_->browse_to(ctx.ui(), folder); };
         services_.play = [this, &ctx](const wnk::platform::FileEntry &e) { play(ctx.ui(), e); };
-        services_.play_queue = [this, &ctx](std::vector<wnk::platform::FileEntry> queue, size_t index) {
-            open_player(ctx.ui(), std::move(queue), index);
+        services_.play_queue = [this, &ctx](std::vector<wnk::platform::FileEntry> queue, size_t index, bool shuffle) {
+            open_player(ctx.ui(), std::move(queue), index, vplayer::PlayOrigin::Ui, shuffle);
         };
 
         nav_ = &ui.root().add<Navigator>();
@@ -617,7 +617,7 @@ class App : public wnk::app::Delegate {
     }
 
     void open_player(Ui &ui, std::vector<wnk::platform::FileEntry> queue, size_t index,
-                     vplayer::PlayOrigin origin = vplayer::PlayOrigin::Ui) {
+                     vplayer::PlayOrigin origin = vplayer::PlayOrigin::Ui, bool shuffle = false) {
         if (queue.empty()) return;
         if (!engine_ && !vlc_info_) {
             ui.toast(tr("The player is still starting. Try again in a moment."));
@@ -634,6 +634,7 @@ class App : public wnk::app::Delegate {
                 return open_playback(f, sw, fx);
             }, std::move(queue),
             index);
+        if (shuffle) player->shuffle_queue();
         // Started by another app ({"play": ...}): leaving the player quits, and webOS shows that app
         // again ("onClose": "back" keeps Pylon open instead).
         if (origin == vplayer::PlayOrigin::Launch && launch_exit_) {
