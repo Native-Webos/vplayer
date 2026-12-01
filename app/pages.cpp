@@ -789,6 +789,12 @@ void BrowsePage::item_menu(Ui &ui, size_t i) {
     }
     auto d = std::make_unique<Dialog>(display_name(e.name));
     d->add_button(tr("Play"), [this, i](Ui &u) { activate(u, i); });
+    // Music playing in the background: more music can join its queue (a video would stop it there).
+    if (e.kind == platform::FileKind::Audio && s_.has_queue && s_.has_queue() && s_.enqueue) {
+        d->add_button(tr("Play next"), [this, e](Ui &u) { s_.enqueue(u, e, true); });
+        d->add_button(tr("Add to the queue"), [this, e](Ui &u) { s_.enqueue(u, e, false); });
+        d->set_panel_width(1440);  // five buttons in one row
+    }
     // This file first, then the rest of the folder's in a random order.
     d->add_button(tr("Shuffle this folder"), [this, e](Ui &u) {
         auto files = playable(entries_);

@@ -166,7 +166,8 @@ class BrowsePage : public Page {
     const wnk::platform::RemovableVolume *volume_of(const std::string &path) const;
     void activate(wnk::ui::Ui &ui, size_t index);
     // Holding OK (or the tile's ⋮): a folder's "Play all" and "Shuffle", a file's "Play" and
-    // "Shuffle this folder".
+    // "Shuffle this folder" (and a music file's "Play next" and "Add to the queue" while music plays
+    // in the background).
     bool has_menu(size_t index) const;
     void item_menu(wnk::ui::Ui &ui, size_t index);
     void play_files(wnk::ui::Ui &ui, std::vector<wnk::platform::FileEntry> files, size_t index, bool shuffle);
