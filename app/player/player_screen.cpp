@@ -2,6 +2,7 @@
 #include "player/player_screen.hpp"
 
 #include <fstream>
+#include <sstream>
 
 #include "app_settings.hpp"
 
@@ -46,6 +47,14 @@ namespace col = vplayer::ui::col;
 namespace {
 
 constexpr const char *kCat = "player";
+std::string lower_ascii(std::string s) {
+    for (auto &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+bool ends_with(const std::string &s, const char *end) {
+    const size_t n = std::char_traits<char>::length(end);
+    return s.size() >= n && s.compare(s.size() - n, n, end) == 0;
+}
 constexpr int64_t kSkipMs = 10000, kJumpMs = 30000;
 // The theme's (Settings → Appearance), set before any player opens.
 const Color &kPanel = col::panel;
@@ -397,6 +406,7 @@ class PlayerPanel : public View {
     }
 
     int tab() const { return tab_; }
+    void refresh_rows(Ui &ui) { refresh(ui); }  // the tab again (something it shows changed), focus kept
 
     // The Info tab's numbers (frames, bitrate) change while it is open: rebuild it every second. The
     // track tabs follow the engine, which switches tracks on its own threads.
@@ -689,6 +699,9 @@ class PlayerPanel : public View {
         }
         rows_->add<ValueRow>(tr("Load a subtitle file"), tr("From this folder"), [this](Ui &ui) { pick_subtitle_file(ui); });
         rows_->add<ValueRow>(tr("Download subtitles"), "OpenSubtitles", [this](Ui &ui) { screen_.download_subtitles(ui); });
+        // A second line of subtitles from a text file (another language), on the other side.
+        rows_->add<ValueRow>(tr("Second subtitle"), screen_.second_subtitle().empty() ? tr("Off") : screen_.second_subtitle(),
+                             [this](Ui &ui) { screen_.offer_subtitle_files(ui, true); });
         section(tr("ADJUST"));
         auto &delay = rows_->add<Slider>(tr("Subtitle delay"), -10.0f, 10.0f, 0.05f, st.subtitle_delay_ms / 1000.0f,
                                          [this](Ui &, float v) {
@@ -1260,6 +1273,18 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
     subs_->set_clock([this] {
         return playback_ ? (playback_->time_ms() - settings_.subtitle_delay_ms) * 1000 : int64_t{0};
     });
+    subs2_ = &add<wnk::media::SubtitleView>();
+    subs2_->name = "player.subtitles2";
+    subs2_->set_visible(false);
+    subs2_->set_provider([this] {
+        wnk::media::SubtitleView::Cues out;
+        if (!playback_ || closing_ || second_.empty()) return out;
+        for (const size_t i : cues_at(second_, playback_->time_ms() - settings_.subtitle_delay_ms)) out.push_back(second_cues_[i]);
+        return out;
+    });
+    subs2_->set_clock([this] {
+        return playback_ ? (playback_->time_ms() - settings_.subtitle_delay_ms) * 1000 : int64_t{0};
+    });
 
     catcher_ = &add<View>();
     catcher_->set_focusable(true);
@@ -1500,6 +1525,9 @@ void PlayerScreen::apply_subtitle_look(Ui &) {
     subs_->set_text_scale(subtitle_scale(look_.size));
     subs_->set_text_style(look_.box() ? wnk::media::SubtitleView::TextStyle::Box
                                       : wnk::media::SubtitleView::TextStyle::Outline);
+    subs2_->set_text_scale(subtitle_scale(look_.size));
+    subs2_->set_text_style(look_.box() ? wnk::media::SubtitleView::TextStyle::Box
+                                       : wnk::media::SubtitleView::TextStyle::Outline);
     if (!playback_) return;
     if (playback_->set_subtitle_look(look_)) subs_track_ = -2;  // the libass track made again with it
     static const char *const positions[] = {"bottom", "top", "left", "right"};
@@ -1567,6 +1595,7 @@ void PlayerScreen::start(Ui &ui) {
     video_->set_sink(plane ? nullptr : playback_->frames());
     subs_->set_visible(plane);
     subs_->clear_ass_track();
+    if (second_for_ != e.path) clear_second_subtitle();  // another video (a reopen keeps it)
     apply_subtitle_look(ui);
     subs_track_ = -2;
     subs_size_ = {0, 0};
@@ -1686,26 +1715,46 @@ void PlayerScreen::apply_session() {
     }
 }
 
-void PlayerScreen::offer_subtitle_files(Ui &ui) {
+void PlayerScreen::offer_subtitle_files(Ui &ui, bool second) {
     if (queue_.empty()) return;
     const std::string path = queue_.current().path;
     const uint64_t which = opened_;
-    auto show = [this, which](Ui &u, std::vector<std::pair<std::string, std::string>> files) {  // name, path
+    auto show = [this, which, second](Ui &u, std::vector<std::pair<std::string, std::string>> files) {  // name, path
         WNK_LOGI(kCat, "subtitle files in the folder: %zu%s", files.size(), which != opened_ || !playback_ ? " (too late)" : "");
         if (which != opened_ || !playback_) return;
-        if (files.empty()) {
-            u.toast(tr("No subtitle files in this folder."));
+        if (second) {  // text files the screen reads itself
+            files.erase(std::remove_if(files.begin(), files.end(), [](const auto &f) {
+                            const std::string n = lower_ascii(f.first);
+                            return !(ends_with(n, ".srt") || ends_with(n, ".vtt") || ends_with(n, ".ass") || ends_with(n, ".ssa"));
+                        }),
+                        files.end());
+        }
+        if (files.empty() && !(second && !second_.empty())) {
+            u.toast(second ? tr("No SRT, VTT or ASS files in this folder.") : tr("No subtitle files in this folder."));
             return;
         }
-        auto d = std::make_unique<Dialog>(tr("Load a subtitle file"));
+        auto d = std::make_unique<Dialog>(second ? tr("Second subtitle") : tr("Load a subtitle file"));
+        if (second && !second_.empty())
+            d->add_button(tr("Off"), [this](Ui &ui2) {
+                clear_second_subtitle();
+                if (panel_->visible()) panel_->refresh_rows(ui2);
+            });
         for (size_t k = 0; k < files.size() && k < 12; ++k)
-            d->add_button(files[k].first, [this, file = files[k].second, name = files[k].first](Ui &ui2) {
+            d->add_button(files[k].first, [this, second, file = files[k].second, name = files[k].first](Ui &ui2) {
+                if (second) {
+                    load_second_subtitle(ui2, file, name);
+                    return;
+                }
                 const bool ok = playback_ && playback_->add_subtitle_file(file);
                 ui2.toast(ok ? tr("Loaded {name}", {{"name", name}}) : tr("Could not load {name}", {{"name", name}}));
             });
         d->add_button(tr("Cancel"));
         u.show_dialog(std::move(d));
     };
+    if (second && path.find("://") != std::string::npos) {
+        ui.toast(tr("A second subtitle can come from a USB drive only."));
+        return;
+    }
     if (path.find("://") == std::string::npos) {  // a drive: quick, here
         std::vector<platform::FileEntry> entries;
         std::string err;
@@ -1734,6 +1783,57 @@ void PlayerScreen::offer_subtitle_files(Ui &ui) {
             return files;
         },
         [this, show](std::vector<std::pair<std::string, std::string>> files) { show(s_.ctx->ui(), std::move(files)); });
+}
+
+void PlayerScreen::load_second_subtitle(Ui &ui, const std::string &path, const std::string &name) {
+    const std::string encoding = resolve_subtitle_encoding(
+        subtitle_encoding(), s_.settings != nullptr ? s_.settings->subtitle_language : std::string(), catalog().locale().language);
+    const uint64_t which = opened_;
+    ui.toast(tr("Loading {name}", {{"name", name}}));
+    wnk::async::run_then_post<std::vector<TextCue>>(
+        s_.ctx->pool(), s_.ctx->dispatcher(), lifetime_.weak(), wnk::async::CancellationToken{},
+        [path, name, encoding](const wnk::async::CancellationToken &) {
+            std::ifstream in(path, std::ios::binary);
+            std::string bytes;
+            if (in) {
+                std::ostringstream ss;
+                ss << in.rdbuf();
+                bytes = ss.str();
+            }
+            if (bytes.size() > (16u << 20)) return std::vector<TextCue>{};  // not a subtitle file
+            return parse_text_subtitles(name, is_utf8(bytes) ? bytes : to_utf8(bytes, encoding));
+        },
+        [this, which, name](std::vector<TextCue> cues) {
+            Ui &u = s_.ctx->ui();
+            WNK_LOGI(kCat, "second subtitle %s: %zu cues", name.c_str(), cues.size());
+            if (which != opened_ || queue_.empty()) return;
+            if (cues.empty()) {
+                u.toast(tr("Could not load {name}", {{"name", name}}));
+                return;
+            }
+            second_ = std::move(cues);
+            second_cues_.clear();
+            for (const auto &c : second_) {
+                auto cue = std::make_shared<wnk::media::SubtitleCue>();
+                cue->start_us = c.start_ms * 1000;
+                cue->end_us = c.end_ms * 1000;
+                cue->text = c.text;
+                second_cues_.push_back(std::move(cue));
+            }
+            second_name_ = name;
+            second_for_ = queue_.current().path;
+            subs2_->set_visible(true);
+            u.toast(tr("Second subtitle: {name}", {{"name", name}}));
+            if (panel_->visible()) panel_->refresh_rows(u);
+        });
+}
+
+void PlayerScreen::clear_second_subtitle() {
+    second_.clear();
+    second_cues_.clear();
+    second_name_.clear();
+    second_for_.clear();
+    subs2_->set_visible(false);
 }
 
 void PlayerScreen::download_subtitles(Ui &ui) {
@@ -2006,6 +2106,32 @@ void PlayerScreen::close_panel(Ui &ui) {
 
 void PlayerScreen::refresh_bar() { apply_speed(); }
 
+void PlayerScreen::place_second_subtitle() {
+    // On the other side from the first: near the top, or at the bottom when the first is at the top;
+    // clear of the controls while they show.
+    const bool bar = overlay_->visible() && overlay_alpha_ > 0.5f;
+    const float margin = look_.position == SubtitleLook::Top ? std::max(look_.margin / 1080.0f, bar ? 0.28f : 0.0f)
+                                                             : (bar ? 0.70f : 0.80f);
+    Rect video = frame();
+    const auto size = playback_->video_size();
+    if (size.first > 0 && size.second > 0) {  // on the picture
+        const float scale = std::min(video.w / size.first, video.h / size.second);
+        const float w = size.first * scale, h = size.second * scale;
+        video = {video.x + (video.w - w) / 2, video.y + (video.h - h) / 2, w, h};
+        subs2_->set_video_rect(video);
+    }
+    // Beside the panel: in the part of the picture left of it, the lines wrapped to that width.
+    if (panel_->visible()) {
+        const float right = frame().x + frame().w - PlayerPanel::kWidth - ui::metric::screen_y;
+        subs2_->set_video_rect({video.x, video.y, std::max(1.0f, right - video.x), video.h});
+    } else if (size.first <= 0 || size.second <= 0) {
+        subs2_->set_video_rect(video);
+    }
+    // The view takes at most half the height as its margin: the rest as a move up.
+    subs2_->set_bottom_margin(std::min(margin, 0.5f));
+    subs2_->set_translation({0, -std::max(0.0f, margin - 0.5f) * video.h});
+}
+
 void PlayerScreen::update_subtitles(float dt) {
     // Clear of the controls while they show (not for the side panel): above the bar at the bottom
     // (its top is about 26 % up), below the title line at the top; at the viewer's distance otherwise.
@@ -2275,6 +2401,7 @@ void PlayerScreen::update(Ui &ui, float dt) {
     playback_->tick();
     video_->poll();
     if (playback_->video_plane()) update_subtitles(dt);
+    if (!second_.empty()) place_second_subtitle();
     if (effects_wait_s_ > 0 && (effects_wait_s_ -= dt) <= 0) {
         effects_wait_s_ = 0;
         reopen_for_effects(ui);

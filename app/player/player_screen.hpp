@@ -23,6 +23,7 @@
 // first). There is no Back button on screen.
 #pragma once
 
+#include "player/text_subtitles.hpp"
 #include "clock_look.hpp"
 #include "pages.hpp"
 #include "play_queue.hpp"
@@ -149,7 +150,14 @@ class PlayerScreen : public wnk::ui::Screen {
     std::string subtitle_encoding() const { return s_.settings != nullptr ? s_.settings->subtitle_encoding : std::string(); }
     void find_sidecars(const std::string &path);
     // "Load a subtitle file": the subtitle files in the playing file's folder (a share's too).
-    void offer_subtitle_files(wnk::ui::Ui &ui);
+    // A subtitle file from the video's folder: as a track of VLC's, or (second) the second subtitle.
+    void offer_subtitle_files(wnk::ui::Ui &ui, bool second = false);
+    // The second subtitle (text_subtitles.hpp): a text file the screen draws itself, on the side
+    // away from the first; it stays for this file (a reopen keeps it).
+    void load_second_subtitle(wnk::ui::Ui &ui, const std::string &path, const std::string &name);
+    void clear_second_subtitle();
+    void place_second_subtitle();  // every frame while it shows
+    const std::string &second_subtitle() const { return second_name_; }
     // "Download subtitles": OpenSubtitles with the viewer's account (Settings), the language chosen.
     void download_subtitles(wnk::ui::Ui &ui);
     void search_subtitles(wnk::ui::Ui &ui, const std::string &language);
@@ -234,6 +242,10 @@ class PlayerScreen : public wnk::ui::Screen {
     // Hardware path: subtitles drawn by the app over the TV's picture (the software path has VLC
     // blend them into its frames).
     wnk::media::SubtitleView *subs_ = nullptr;
+    wnk::media::SubtitleView *subs2_ = nullptr;  // the second subtitle
+    std::vector<TextCue> second_;
+    std::vector<std::shared_ptr<const wnk::media::SubtitleCue>> second_cues_;  // second_'s, for subs2_
+    std::string second_name_, second_for_;  // the file's name; the video it is for
     int subs_track_ = -2;          // the track styled ASS was looked at for
     bool subs_ass_done_ = false;   // its header was found and given to libass (or it has none)
     float subs_retry_s_ = 0;
