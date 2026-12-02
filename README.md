@@ -53,8 +53,8 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 - Subtitle files beside the video, locally or on a share, and downloads from OpenSubtitles with
   your own API key
 - Delay, size, colour and a background box
-- A second subtitle from an SRT, VTT or ASS file on the drive, at the top (or the bottom when the
-  first is at the top), for two languages at once
+- A second subtitle from an SRT, VTT or ASS file beside the video (on a drive or a share), at the top
+  (or the bottom when the first is at the top), for two languages at once
 - The text encoding of older subtitle files (Windows-1251, KOI8-R, GB18030 and 16 others); Automatic
   reads UTF-8, else the code page of the subtitle language
 
@@ -78,7 +78,7 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Against VLC for Android
 TV and desktop VLC 3.0, it does not yet have:
 
-- An embedded track (or a file on a share) as the second subtitle
+- An embedded track as the second subtitle
 - Remote access from a phone (file upload and control)
 - SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
 - With the TV's decoder: deinterlace and colour adjustments, speeds other than 1× where the TV's
