@@ -58,9 +58,10 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 
 **Audio and picture**
 
-- Audio track and delay, equalizer (presets and your own bands), volume boost to 200 %, stereo
-  modes (mono, left or right only, reversed), normalise, wider stereo, compressor, spatializer,
-  pitch shift, and visualisations for music
+- Audio track and delay, an audio track from another file (a dub, a commentary; with VLC's
+  decoders), equalizer (presets and your own bands), volume boost to 200 %, stereo modes (mono,
+  left or right only, reversed), normalise, wider stereo, compressor, spatializer, pitch shift,
+  and visualisations for music
 - Aspect ratio, zoom and crop; rotate, mirror, deinterlace, picture adjustments and snapshots when
   VLC draws the picture
 
@@ -75,12 +76,13 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 Pylon plays what VLC 3.0.24 plays and has VLC's player controls (see above). Against VLC for Android
 TV and desktop VLC 3.0, it does not yet have:
 
-- An audio track from another file, and an embedded track (or a file on a share) as the second subtitle
+- An embedded track (or a file on a share) as the second subtitle
 - Remote access from a phone (file upload and control)
 - SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
 - Teletext pages (teletext subtitles work)
 - With the TV's decoder: deinterlace and colour adjustments, speeds other than 1× where the TV's
-  decoder does not allow them, and some subtitle formats; the software decoder does all of these
+  decoder does not allow them, some subtitle formats, and audio from another file; the software
+  decoder does all of these
 
 Left out on purpose: casting to other devices, picture in picture, and desktop VLC's converting,
 streaming out, recording and Lua extensions. Blu-ray menus are untested.
