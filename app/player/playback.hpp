@@ -179,6 +179,9 @@ class Playback {
     virtual int subtitle_track() const { return -1; }
     virtual void set_subtitle_track(int) {}
     virtual bool add_subtitle_file(const std::string &) { return false; }
+    // An audio file played along with this one (another language, a commentary): one more audio
+    // track, selected. Only the software path (VLC's own audio output) takes one.
+    virtual bool add_audio_file(const std::string &) { return false; }
     virtual std::vector<TrackOption> video_tracks() const { return {}; }
     virtual int video_track() const { return -1; }
     virtual void set_video_track(int) {}

@@ -206,6 +206,11 @@ class VlcPlayback final : public Playback {
         const std::string uri = file_uri(path);
         return libvlc_media_player_add_slave(mp_, libvlc_media_slave_type_subtitle, uri.c_str(), true) == 0;
     }
+    bool add_audio_file(const std::string &path) override {
+        if (!mp_) return false;
+        const std::string uri = file_uri(path);
+        return libvlc_media_player_add_slave(mp_, libvlc_media_slave_type_audio, uri.c_str(), true) == 0;
+    }
     std::vector<TrackOption> video_tracks() const override {
         auto v = mp_ ? to_options(libvlc_video_get_track_description(mp_)) : std::vector<TrackOption>{};
         v.erase(std::remove_if(v.begin(), v.end(), [](const TrackOption &t) { return t.id < 0; }), v.end());
