@@ -1739,6 +1739,7 @@ void PlayerScreen::apply_session() {
         const int page = teletext_pending_;
         teletext_pending_ = 0;
         teletext_go(s_.ctx->ui(), page);
+        close_panel(s_.ctx->ui());  // the arrows turn the pages, not the panel's rows
         hide_controls(s_.ctx->ui(), "teletext");
         s_.ctx->ui().toast(tr("Teletext: Up and Down turn the page, OK for more, Back closes it."), 4000);
     }
@@ -1836,6 +1837,7 @@ void PlayerScreen::open_teletext(Ui &ui) {
         WNK_LOGI(kCat, "teletext: software path for its pages");
         software_ = true;
         teletext_pending_ = 100;  // start() keeps it for the reopened file
+        close_panel(ui);
         reopen(ui, tr("Playing in software to show teletext…"));
         return;
     }
