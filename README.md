@@ -48,6 +48,8 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
 
 - SubRip, styled ASS/SSA with attached fonts, WebVTT, MP4 text, PGS, DVD and DVB pictures, teletext
   subtitles, and CEA-608 and CEA-708 closed captions
+- Teletext pages in recordings that carry them: turn the pages, enter a number, follow the coloured
+  links (with VLC's decoders)
 - Subtitle files beside the video, locally or on a share, and downloads from OpenSubtitles with
   your own API key
 - Delay, size, colour and a background box
@@ -79,10 +81,9 @@ TV and desktop VLC 3.0, it does not yet have:
 - An embedded track (or a file on a share) as the second subtitle
 - Remote access from a phone (file upload and control)
 - SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
-- Teletext pages (teletext subtitles work)
 - With the TV's decoder: deinterlace and colour adjustments, speeds other than 1× where the TV's
-  decoder does not allow them, some subtitle formats, and audio from another file; the software
-  decoder does all of these
+  decoder does not allow them, some subtitle formats, audio from another file and teletext pages;
+  the software decoder does all of these
 
 Left out on purpose: casting to other devices, picture in picture, and desktop VLC's converting,
 streaming out, recording and Lua extensions. Blu-ray menus are untested.
