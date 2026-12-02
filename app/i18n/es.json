@@ -728,5 +728,9 @@
   "No SRT, VTT or ASS files in this folder.": "No hay archivos SRT, VTT ni ASS en esta carpeta.",
   "A second subtitle can come from a USB drive only.": "Un segundo subtítulo solo puede venir de una unidad USB.",
   "Loading {name}": "Cargando {name}",
-  "Second subtitle: {name}": "Segundo subtítulo: {name}"
+  "Second subtitle: {name}": "Segundo subtítulo: {name}",
+  "Audio from another file": "Audio de otro archivo",
+  "No audio files in this folder.": "No hay archivos de audio en esta carpeta.",
+  "Playing in software to add {name}…": "Reproduciendo por software para añadir {name}…",
+  "Looking for audio files…": "Buscando archivos de audio…"
 }

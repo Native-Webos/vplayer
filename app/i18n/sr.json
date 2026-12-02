@@ -753,5 +753,9 @@
   "No SRT, VTT or ASS files in this folder.": "U ovoj fascikli nema SRT, VTT ni ASS datoteka.",
   "A second subtitle can come from a USB drive only.": "Drugi titl može da dođe samo sa USB diska.",
   "Loading {name}": "Učitava se {name}",
-  "Second subtitle: {name}": "Drugi titl: {name}"
+  "Second subtitle: {name}": "Drugi titl: {name}",
+  "Audio from another file": "Zvuk iz druge datoteke",
+  "No audio files in this folder.": "U ovoj fascikli nema audio datoteka.",
+  "Playing in software to add {name}…": "Softverska reprodukcija da bi se dodao {name}…",
+  "Looking for audio files…": "Traže se audio datoteke…"
 }

@@ -778,5 +778,9 @@
  "No SRT, VTT or ASS files in this folder.": "В этой папке нет файлов SRT, VTT или ASS.",
  "A second subtitle can come from a USB drive only.": "Вторые субтитры можно загрузить только с USB-накопителя.",
  "Loading {name}": "Загрузка {name}",
- "Second subtitle: {name}": "Вторые субтитры: {name}"
+ "Second subtitle: {name}": "Вторые субтитры: {name}",
+ "Audio from another file": "Звук из другого файла",
+ "No audio files in this folder.": "В этой папке нет аудиофайлов.",
+ "Playing in software to add {name}…": "Программное воспроизведение, чтобы добавить {name}…",
+ "Looking for audio files…": "Поиск аудиофайлов…"
 }
