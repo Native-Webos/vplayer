@@ -70,6 +70,12 @@ class DemoPlayback final : public Playback {
         for (size_t k = 0; k < added_audio_.size(); ++k) v.push_back({10 + static_cast<int>(k), added_audio_[k]});
         return v;
     }
+    bool has_teletext() const override { return true; }
+    bool shows_teletext_pages() const override { return true; }
+    int teletext_page() const override { return teletext_; }
+    void set_teletext_page(int page) override {
+        if (page < 1000) teletext_ = page;
+    }
     bool add_audio_file(const std::string &path) override {
         added_audio_.push_back(path.substr(path.rfind('/') + 1));
         set_audio_track(9 + static_cast<int>(added_audio_.size()));
@@ -125,6 +131,7 @@ class DemoPlayback final : public Playback {
  private:
     int audio_ = 1, spu_ = 3;
     std::vector<std::string> added_audio_;
+    int teletext_ = 0;
     static constexpr std::chrono::milliseconds kSwitch{1200};
     std::pair<int, Clock::time_point> want_audio_{}, want_spu_{};  // time {}: none
     float rate_ = 1;

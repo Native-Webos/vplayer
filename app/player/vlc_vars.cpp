@@ -82,6 +82,24 @@ bool set_player_address(libvlc_media_player_t *mp, const char *name, void *value
     if (var_Type(obj, name) == 0 && var_Create(obj, name, VLC_VAR_ADDRESS) != VLC_SUCCESS) return false;
     return var_SetAddress(obj, name, value) == VLC_SUCCESS;
 }
+bool set_player_bool(libvlc_media_player_t *mp, const char *name, bool value) {
+    if (mp == nullptr) return false;
+    vlc_object_t *obj = reinterpret_cast<vlc_object_t *>(mp);
+    if (var_Type(obj, name) == 0 && var_Create(obj, name, VLC_VAR_BOOL) != VLC_SUCCESS) return false;
+    return var_SetBool(obj, name, value) == VLC_SUCCESS;
+}
+bool player_has_teletext(libvlc_media_player_t *mp) {
+    libvlc_media_t *m = mp != nullptr ? libvlc_media_player_get_media(mp) : nullptr;
+    if (m == nullptr) return false;
+    libvlc_media_track_t **tracks = nullptr;
+    const unsigned n = libvlc_media_tracks_get(m, &tracks);
+    bool found = false;
+    for (unsigned i = 0; i < n && !found; ++i)
+        found = tracks[i]->i_type == libvlc_track_text && tracks[i]->i_codec == VLC_FOURCC('t', 'e', 'l', 'x');
+    if (tracks != nullptr) libvlc_media_tracks_release(tracks, n);
+    libvlc_media_release(m);
+    return found;
+}
 bool set_stereo_options(libvlc_media_player_t *mp, const AudioEffects &fx) {
     if (mp == nullptr) return false;
     vlc_object_t *obj = reinterpret_cast<vlc_object_t *>(mp);
@@ -123,6 +141,8 @@ int set_vout_int(libvlc_media_player_t *, const char *, int64_t) { return 0; }
 bool set_player_address(libvlc_media_player_t *, const char *, void *) { return false; }
 bool set_player_visualisation(libvlc_media_player_t *, const char *) { return false; }
 bool set_stereo_options(libvlc_media_player_t *, const AudioEffects &) { return false; }
+bool set_player_bool(libvlc_media_player_t *, const char *, bool) { return false; }
+bool player_has_teletext(libvlc_media_player_t *) { return false; }
 #endif
 
 }  // namespace vplayer

@@ -181,6 +181,7 @@ class HwPlayback final : public Playback {
     void set_audio_track(int id) override {
         if (controller_) controller_->set_audio_track(id);
     }
+    bool has_teletext() const override { return controller_ && source_->has_teletext(); }
     std::vector<TrackOption> subtitle_tracks() const override {
         std::vector<TrackOption> out;
         if (!controller_) return out;

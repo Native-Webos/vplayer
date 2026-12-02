@@ -111,6 +111,7 @@ class VlcSource final : public wnk::media::MediaSource {
     int subtitle_track() const;                          // libVLC's selection, -1 for none
     void set_subtitle_track(int id);
     bool add_subtitle_file(const std::string &path);     // selected once libVLC has read it
+    bool has_teletext() const;                           // a teletext stream (its pages: the software path)
     // The ASS/SSA script header of a subtitle stream libVLC has delivered (empty otherwise), for
     // styled rendering.
     std::string ass_header(int id) const;

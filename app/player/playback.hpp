@@ -182,6 +182,16 @@ class Playback {
     // An audio file played along with this one (another language, a commentary): one more audio
     // track, selected. Only the software path (VLC's own audio output) takes one.
     virtual bool add_audio_file(const std::string &) { return false; }
+    // Teletext pages (VLC's zvbi decoder draws them over the picture: the software path only).
+    // Whether the file has teletext; whether this engine shows its pages; the page shown (0: none).
+    // set_teletext_page: a page 100-899, a TeletextKey (the page's coloured links, its index), or 0 to
+    // close it (the subtitle track chosen before comes back).
+    enum TeletextKey : int { TeletextRed = 'r' << 16, TeletextGreen = 'g' << 16, TeletextYellow = 'y' << 16,
+                             TeletextBlue = 'b' << 16, TeletextIndex = 'i' << 16 };
+    virtual bool has_teletext() const { return false; }
+    virtual bool shows_teletext_pages() const { return false; }
+    virtual int teletext_page() const { return 0; }
+    virtual void set_teletext_page(int) {}
     virtual std::vector<TrackOption> video_tracks() const { return {}; }
     virtual int video_track() const { return -1; }
     virtual void set_video_track(int) {}

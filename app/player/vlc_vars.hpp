@@ -40,6 +40,11 @@ bool set_stereo_options(libvlc_media_player_t *mp, const AudioEffects &fx);
 // A visualisation of the sound for files without video ("spectrum", "scope", ...; "" for none), on
 // the player's audio output; it applies at once. False when the player has no audio output.
 bool set_player_visualisation(libvlc_media_player_t *mp, const char *effect);
+// A boolean option on the player the same way ("vbi-opaque": teletext pages on a black background).
+bool set_player_bool(libvlc_media_player_t *mp, const char *name, bool value);
+// Whether the player's media has a teletext stream (VLC's "telx": pages, not only subtitles), as far
+// as the input has found its streams. False without libVLC.
+bool player_has_teletext(libvlc_media_player_t *mp);
 
 // The equalizer `fx` asks for (a preset, or its own bands), or null when off. The caller releases it
 // (libvlc_audio_equalizer_release).

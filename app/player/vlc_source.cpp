@@ -1217,6 +1217,14 @@ std::string VlcSource::ass_header(int id) const {
     return it == seen_subtitles_.end() ? std::string() : it->second.ass_header;
 }
 
+bool VlcSource::has_teletext() const {
+    libvlc_media_player_t *mp = hold_player();
+    if (mp == nullptr) return false;
+    const bool yes = player_has_teletext(mp);
+    libvlc_media_player_release(mp);
+    return yes;
+}
+
 std::string VlcSource::subtitle_codec(int id) const {
     std::lock_guard<std::mutex> lock(mu_);
     const auto it = seen_subtitles_.find(id);
@@ -1270,6 +1278,7 @@ bool VlcSource::add_subtitle_file(const std::string &) { return false; }
 std::string VlcSource::ass_header(int) const { return {}; }
 std::vector<VlcSource::ChapterMark> VlcSource::chapters() const { return {}; }
 std::string VlcSource::subtitle_codec(int) const { return {}; }
+bool VlcSource::has_teletext() const { return false; }
 
 #endif
 
