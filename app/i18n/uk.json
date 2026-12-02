@@ -782,5 +782,18 @@
  "Audio from another file": "Звук з іншого файлу",
  "No audio files in this folder.": "У цій теці немає аудіофайлів.",
  "Playing in software to add {name}…": "Програмне відтворення, щоб додати {name}…",
- "Looking for audio files…": "Пошук аудіофайлів…"
+ "Looking for audio files…": "Пошук аудіофайлів…",
+ "Teletext": "Телетекст",
+ "Pages from 100": "Сторінки від 100",
+ "This file has no teletext.": "У цьому файлі немає телетексту.",
+ "Playing in software to show teletext…": "Програмне відтворення, щоб показати телетекст…",
+ "Teletext: Up and Down turn the page, OK for more, Back closes it.": "Телетекст: Вгору і Вниз гортають сторінки, OK — більше, Назад закриває.",
+ "Teletext page {page}": "Сторінка телетексту {page}",
+ "OK for more": "OK — більше",
+ "Page number": "Номер сторінки",
+ "From 100 to 899.": "Від 100 до 899.",
+ "A page is a number from 100 to 899.": "Сторінка — це число від 100 до 899.",
+ "Links": "Посилання",
+ "The coloured links at the foot of the page.": "Кольорові посилання внизу сторінки.",
+ "Index": "Зміст"
 }

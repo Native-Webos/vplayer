@@ -757,5 +757,18 @@
   "Audio from another file": "Zvuk iz druge datoteke",
   "No audio files in this folder.": "U ovoj fascikli nema audio datoteka.",
   "Playing in software to add {name}…": "Softverska reprodukcija da bi se dodao {name}…",
-  "Looking for audio files…": "Traže se audio datoteke…"
+  "Looking for audio files…": "Traže se audio datoteke…",
+  "Teletext": "Teletekst",
+  "Pages from 100": "Stranice od 100",
+  "This file has no teletext.": "Ova datoteka nema teletekst.",
+  "Playing in software to show teletext…": "Softverska reprodukcija da bi se prikazao teletekst…",
+  "Teletext: Up and Down turn the page, OK for more, Back closes it.": "Teletekst: Gore i Dole listaju stranice, OK za više, Nazad ga zatvara.",
+  "Teletext page {page}": "Strana teleteksta {page}",
+  "OK for more": "OK za više",
+  "Page number": "Broj strane",
+  "From 100 to 899.": "Od 100 do 899.",
+  "A page is a number from 100 to 899.": "Strana je broj od 100 do 899.",
+  "Links": "Veze",
+  "The coloured links at the foot of the page.": "Veze u boji na dnu strane.",
+  "Index": "Sadržaj"
 }

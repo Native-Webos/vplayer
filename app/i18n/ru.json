@@ -782,5 +782,18 @@
  "Audio from another file": "Звук из другого файла",
  "No audio files in this folder.": "В этой папке нет аудиофайлов.",
  "Playing in software to add {name}…": "Программное воспроизведение, чтобы добавить {name}…",
- "Looking for audio files…": "Поиск аудиофайлов…"
+ "Looking for audio files…": "Поиск аудиофайлов…",
+ "Teletext": "Телетекст",
+ "Pages from 100": "Страницы с 100",
+ "This file has no teletext.": "В этом файле нет телетекста.",
+ "Playing in software to show teletext…": "Программное воспроизведение, чтобы показать телетекст…",
+ "Teletext: Up and Down turn the page, OK for more, Back closes it.": "Телетекст: Вверх и Вниз листают страницы, OK — ещё, Назад закрывает.",
+ "Teletext page {page}": "Страница телетекста {page}",
+ "OK for more": "OK — ещё",
+ "Page number": "Номер страницы",
+ "From 100 to 899.": "От 100 до 899.",
+ "A page is a number from 100 to 899.": "Страница — это число от 100 до 899.",
+ "Links": "Ссылки",
+ "The coloured links at the foot of the page.": "Цветные ссылки внизу страницы.",
+ "Index": "Оглавление"
 }

@@ -732,5 +732,18 @@
   "Audio from another file": "Audio de otro archivo",
   "No audio files in this folder.": "No hay archivos de audio en esta carpeta.",
   "Playing in software to add {name}…": "Reproduciendo por software para añadir {name}…",
-  "Looking for audio files…": "Buscando archivos de audio…"
+  "Looking for audio files…": "Buscando archivos de audio…",
+  "Teletext": "Teletexto",
+  "Pages from 100": "Páginas desde la 100",
+  "This file has no teletext.": "Este archivo no tiene teletexto.",
+  "Playing in software to show teletext…": "Reproduciendo por software para mostrar el teletexto…",
+  "Teletext: Up and Down turn the page, OK for more, Back closes it.": "Teletexto: Arriba y Abajo pasan la página, OK para más, Atrás lo cierra.",
+  "Teletext page {page}": "Página {page} del teletexto",
+  "OK for more": "OK para más",
+  "Page number": "Número de página",
+  "From 100 to 899.": "De 100 a 899.",
+  "A page is a number from 100 to 899.": "Una página es un número de 100 a 899.",
+  "Links": "Enlaces",
+  "The coloured links at the foot of the page.": "Los enlaces de colores al pie de la página.",
+  "Index": "Índice"
 }
