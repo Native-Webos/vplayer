@@ -619,6 +619,10 @@ class PlayerPanel : public View {
                 refresh(ui);
             });
         }
+        // Another file's sound as one more track (a dubbed language, a commentary).
+        rows_->add<ValueRow>(tr("Audio from another file"),
+                             screen_.added_audio().empty() ? tr("From this folder") : screen_.added_audio(),
+                             [this](Ui &ui) { screen_.offer_audio_files(ui); });
         section(tr("ADJUST"));
         auto &delay = rows_->add<Slider>(tr("Audio delay"), -5.0f, 5.0f, 0.05f, st.audio_delay_ms / 1000.0f,
                                          [this](Ui &, float v) {
@@ -1596,6 +1600,11 @@ void PlayerScreen::start(Ui &ui) {
     subs_->set_visible(plane);
     subs_->clear_ass_track();
     if (second_for_ != e.path) clear_second_subtitle();  // another video (a reopen keeps it)
+    if (added_audio_for_ != e.path) {  // another video: its own sound only
+        added_audio_.clear();
+        added_audio_name_.clear();
+        added_audio_for_.clear();
+    }
     apply_subtitle_look(ui);
     subs_track_ = -2;
     subs_size_ = {0, 0};
@@ -1705,10 +1714,16 @@ void PlayerScreen::apply_session() {
     if (settings_.deinterlace > 0) playback_->set_deinterlace(kDeinterlace[settings_.deinterlace]);
     if (settings_.adjust.enabled) playback_->set_picture_adjust(settings_.adjust);
     apply_picture();
+    // An audio file added to this one: again (selected, so the track chosen before is not restored).
+    const bool added = !added_audio_.empty() && !queue_.empty() && added_audio_for_ == queue_.current().path;
+    if (added) {
+        const bool ok = playback_->add_audio_file(added_audio_);
+        WNK_LOGI(kCat, "audio file %s again: %s", added_audio_name_.c_str(), ok ? "added" : "refused");
+    }
     if (reopen_) {  // the same file again: the viewer's tracks and delays
         const Reopen r = *reopen_;
         reopen_.reset();
-        if (r.audio_track >= 0 && r.audio_track != playback_->audio_track()) playback_->set_audio_track(r.audio_track);
+        if (!added && r.audio_track >= 0 && r.audio_track != playback_->audio_track()) playback_->set_audio_track(r.audio_track);
         if (r.subtitle_track != playback_->subtitle_track()) playback_->set_subtitle_track(r.subtitle_track);
         if (r.audio_delay_ms != 0) playback_->set_audio_delay_ms(r.audio_delay_ms);
         if (r.subtitle_delay_ms != 0) playback_->set_subtitle_delay_ms(r.subtitle_delay_ms);
@@ -1717,11 +1732,11 @@ void PlayerScreen::apply_session() {
 
 void PlayerScreen::offer_subtitle_files(Ui &ui, bool second) {
     if (queue_.empty()) return;
-    const std::string path = queue_.current().path;
-    const uint64_t which = opened_;
-    auto show = [this, which, second](Ui &u, std::vector<std::pair<std::string, std::string>> files) {  // name, path
-        WNK_LOGI(kCat, "subtitle files in the folder: %zu%s", files.size(), which != opened_ || !playback_ ? " (too late)" : "");
-        if (which != opened_ || !playback_) return;
+    if (second && queue_.current().path.find("://") != std::string::npos) {
+        ui.toast(tr("A second subtitle can come from a USB drive only."));
+        return;
+    }
+    files_beside(ui, platform::FileKind::Subtitle, [this, second](Ui &u, std::vector<std::pair<std::string, std::string>> files) {
         if (second) {  // text files the screen reads itself
             files.erase(std::remove_if(files.begin(), files.end(), [](const auto &f) {
                             const std::string n = lower_ascii(f.first);
@@ -1750,19 +1765,65 @@ void PlayerScreen::offer_subtitle_files(Ui &ui, bool second) {
             });
         d->add_button(tr("Cancel"));
         u.show_dialog(std::move(d));
+    });
+}
+
+void PlayerScreen::offer_audio_files(Ui &ui) {
+    if (queue_.empty()) return;
+    const std::string video = queue_.current().path;
+    files_beside(ui, platform::FileKind::Audio, [this, video](Ui &u, std::vector<std::pair<std::string, std::string>> files) {
+        // Those named like the video first ("Film.mkv": "Film.de.ac3", "Film commentary.mp3").
+        const std::string own = video.find("://") == std::string::npos ? video.substr(video.rfind('/') + 1) : mrl_display_name(video);
+        const std::string base = lower_ascii(own.substr(0, own.rfind('.')));
+        std::stable_partition(files.begin(), files.end(),
+                              [&](const auto &f) { return !base.empty() && lower_ascii(f.first).rfind(base, 0) == 0; });
+        if (files.empty()) {
+            u.toast(tr("No audio files in this folder."));
+            return;
+        }
+        auto d = std::make_unique<Dialog>(tr("Audio from another file"));
+        for (size_t k = 0; k < files.size() && k < 12; ++k)
+            d->add_button(files[k].first, [this, file = files[k].second, name = files[k].first](Ui &ui2) {
+                if (!playback_ || queue_.empty()) return;
+                added_audio_ = file;
+                added_audio_name_ = name;
+                added_audio_for_ = queue_.current().path;
+                if (playback_->video_plane()) {  // the TV decoder takes the file's own audio only
+                    WNK_LOGI(kCat, "audio file %s: software path for it", name.c_str());
+                    software_ = true;
+                    reopen(ui2, tr("Playing in software to add {name}…", {{"name", name}}));
+                    return;
+                }
+                const bool ok = playback_->add_audio_file(file);
+                WNK_LOGI(kCat, "audio file %s: %s", name.c_str(), ok ? "added" : "refused");
+                if (!ok) {
+                    added_audio_.clear();
+                    added_audio_name_.clear();
+                }
+                ui2.toast(ok ? tr("Loaded {name}", {{"name", name}}) : tr("Could not load {name}", {{"name", name}}));
+                if (panel_->visible()) panel_->refresh_rows(ui2);
+            });
+        d->add_button(tr("Cancel"));
+        u.show_dialog(std::move(d));
+    });
+}
+
+void PlayerScreen::files_beside(Ui &ui, platform::FileKind kind, FilesShow show) {
+    const std::string path = queue_.current().path;
+    const uint64_t which = opened_;
+    auto shown = [this, which, show = std::move(show)](Ui &u, std::vector<std::pair<std::string, std::string>> files) {
+        WNK_LOGI(kCat, "files in the folder: %zu%s", files.size(), which != opened_ || !playback_ ? " (too late)" : "");
+        if (which != opened_ || !playback_) return;
+        show(u, std::move(files));
     };
-    if (second && path.find("://") != std::string::npos) {
-        ui.toast(tr("A second subtitle can come from a USB drive only."));
-        return;
-    }
     if (path.find("://") == std::string::npos) {  // a drive: quick, here
         std::vector<platform::FileEntry> entries;
         std::string err;
         platform::list_folder(path.substr(0, path.rfind('/')), &entries, &err, 2000);
         std::vector<std::pair<std::string, std::string>> files;
         for (const auto &e : entries)
-            if (e.kind == platform::FileKind::Subtitle) files.emplace_back(e.name, e.path);
-        show(ui, std::move(files));
+            if (e.kind == kind && e.path != path) files.emplace_back(e.name, e.path);
+        shown(ui, std::move(files));
         return;
     }
     // A share: its folder listed on a worker, subtitle files included (VLC's listing hides them).
@@ -1770,19 +1831,20 @@ void PlayerScreen::offer_subtitle_files(Ui &ui, bool second) {
         ui.toast(tr("This address has no folder to look in."));
         return;
     }
-    ui.toast(tr("Looking for subtitle files…"));
+    ui.toast(kind == platform::FileKind::Audio ? tr("Looking for audio files…") : tr("Looking for subtitle files…"));
+    const NetEntry::Kind want = kind == platform::FileKind::Audio ? NetEntry::Kind::Audio : NetEntry::Kind::Subtitle;
     wnk::async::run_then_post<std::vector<std::pair<std::string, std::string>>>(
         s_.ctx->pool(), s_.ctx->dispatcher(), lifetime_.weak(), wnk::async::CancellationToken{},
-        [vlc = hold_vlc(s_.vlc), folder = mrl_parent(path)](const wnk::async::CancellationToken &cancel) {
+        [vlc = hold_vlc(s_.vlc), folder = mrl_parent(path), want, path](const wnk::async::CancellationToken &cancel) {
             std::vector<NetEntry> entries;
             std::string err;
             std::vector<std::pair<std::string, std::string>> files;
             if (list_network_folder(vlc.get(), folder, &entries, &err, cancel, false, true))
                 for (const auto &e : entries)
-                    if (e.kind == NetEntry::Kind::Subtitle) files.emplace_back(mrl_display_name(e.mrl), e.mrl);
+                    if (e.kind == want && e.mrl != path) files.emplace_back(mrl_display_name(e.mrl), e.mrl);
             return files;
         },
-        [this, show](std::vector<std::pair<std::string, std::string>> files) { show(s_.ctx->ui(), std::move(files)); });
+        [this, shown](std::vector<std::pair<std::string, std::string>> files) { shown(s_.ctx->ui(), std::move(files)); });
 }
 
 void PlayerScreen::load_second_subtitle(Ui &ui, const std::string &path, const std::string &name) {

@@ -152,6 +152,11 @@ class PlayerScreen : public wnk::ui::Screen {
     // "Load a subtitle file": the subtitle files in the playing file's folder (a share's too).
     // A subtitle file from the video's folder: as a track of VLC's, or (second) the second subtitle.
     void offer_subtitle_files(wnk::ui::Ui &ui, bool second = false);
+    // "Audio from another file": the audio files in the video's folder (a share's too). The one picked
+    // plays as one more audio track, with VLC's audio output: the TV decoder's path reopens the file on
+    // the software path for it. It stays for this file (a reopen adds it again).
+    void offer_audio_files(wnk::ui::Ui &ui);
+    const std::string &added_audio() const { return added_audio_name_; }
     // The second subtitle (text_subtitles.hpp): a text file the screen draws itself, on the side
     // away from the first; it stays for this file (a reopen keeps it).
     void load_second_subtitle(wnk::ui::Ui &ui, const std::string &path, const std::string &name);
@@ -246,6 +251,11 @@ class PlayerScreen : public wnk::ui::Screen {
     std::vector<TextCue> second_;
     std::vector<std::shared_ptr<const wnk::media::SubtitleCue>> second_cues_;  // second_'s, for subs2_
     std::string second_name_, second_for_;  // the file's name; the video it is for
+    std::string added_audio_, added_audio_name_, added_audio_for_;  // offer_audio_files: path, name, video
+    // The files of one kind (Subtitle or Audio) in the playing file's folder, as (name, path), to
+    // `show` (on a share: listed on a worker; dropped when another file opens meanwhile).
+    using FilesShow = std::function<void(wnk::ui::Ui &, std::vector<std::pair<std::string, std::string>>)>;
+    void files_beside(wnk::ui::Ui &ui, wnk::platform::FileKind kind, FilesShow show);
     int subs_track_ = -2;          // the track styled ASS was looked at for
     bool subs_ass_done_ = false;   // its header was found and given to libass (or it has none)
     float subs_retry_s_ = 0;
