@@ -157,6 +157,13 @@ class PlayerScreen : public wnk::ui::Screen {
     // the software path for it. It stays for this file (a reopen adds it again).
     void offer_audio_files(wnk::ui::Ui &ui);
     const std::string &added_audio() const { return added_audio_name_; }
+    // Teletext pages (Subtitles tab), drawn by VLC over the picture: the controls hide and the remote
+    // turns the pages. Up/Down (and P+/P-) a page, Left/Right ten, OK a menu (a page number, the
+    // page's coloured links, its index, close), the colour keys the links, Back closes. The TV
+    // decoder's path reopens on the software path first.
+    void open_teletext(wnk::ui::Ui &ui);
+    void close_teletext();
+    bool teletext_open() const { return teletext_ > 0; }
     // The second subtitle (text_subtitles.hpp): a text file the screen draws itself, on the side
     // away from the first; it stays for this file (a reopen keeps it).
     void load_second_subtitle(wnk::ui::Ui &ui, const std::string &path, const std::string &name);
@@ -252,6 +259,11 @@ class PlayerScreen : public wnk::ui::Screen {
     std::vector<std::shared_ptr<const wnk::media::SubtitleCue>> second_cues_;  // second_'s, for subs2_
     std::string second_name_, second_for_;  // the file's name; the video it is for
     std::string added_audio_, added_audio_name_, added_audio_for_;  // offer_audio_files: path, name, video
+    int teletext_ = 0;          // the teletext page shown (0: none)
+    int teletext_pending_ = 0;  // a page to show once this file (reopened) plays
+    void teletext_go(wnk::ui::Ui &ui, int page);  // a page (wraps within 100-899) or a link key
+    void teletext_menu(wnk::ui::Ui &ui);
+    bool teletext_key(wnk::ui::Ui &ui, const wnk::input::ActionEvent &e);  // while pages show
     // The files of one kind (Subtitle or Audio) in the playing file's folder, as (name, path), to
     // `show` (on a share: listed on a worker; dropped when another file opens meanwhile).
     using FilesShow = std::function<void(wnk::ui::Ui &, std::vector<std::pair<std::string, std::string>>)>;
@@ -275,6 +287,8 @@ class PlayerScreen : public wnk::ui::Screen {
     bool look_dirty_ = false;     // changed since stored
     bool bar_preview_ = false;    // the bar shows behind the open panel (set_bar_preview)
     ClockView *clock_view_ = nullptr;
+    wnk::ui::View *teletext_box_ = nullptr;  // the teletext page number, top left, while pages show
+    wnk::ui::Label *teletext_label_ = nullptr;
     ClockLook clock_;
     bool clock_dirty_ = false;    // changed since stored
     PlayerPanel *panel_ = nullptr;

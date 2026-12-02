@@ -706,6 +706,8 @@ class PlayerPanel : public View {
         // A second line of subtitles from a text file (another language), on the other side.
         rows_->add<ValueRow>(tr("Second subtitle"), screen_.second_subtitle().empty() ? tr("Off") : screen_.second_subtitle(),
                              [this](Ui &ui) { screen_.offer_subtitle_files(ui, true); });
+        if (p.has_teletext())  // its pages, not only its subtitles
+            rows_->add<ValueRow>(tr("Teletext"), tr("Pages from 100"), [this](Ui &ui) { screen_.open_teletext(ui); });
         section(tr("ADJUST"));
         auto &delay = rows_->add<Slider>(tr("Subtitle delay"), -10.0f, 10.0f, 0.05f, st.subtitle_delay_ms / 1000.0f,
                                          [this](Ui &, float v) {
@@ -1307,6 +1309,14 @@ PlayerScreen::PlayerScreen(Services &services, Navigator &nav, Opener open, std:
     clock_view_ = &add<ClockView>(s_.ctx->launch().app_dir + "/fonts/Inter-SemiBold.ttf");
     clock_view_->name = "player.clock";
 
+    teletext_box_ = &add<View>();
+    teletext_box_->set_padding(Insets{ui::metric::screen_x, ui::metric::screen_y, ui::metric::screen_x, ui::metric::screen_y});
+    teletext_label_ = &teletext_box_->add<Label>("");
+    teletext_label_->set_align(Align::Start, Align::Start);
+    teletext_label_->set_background(kPanel, 22);
+    teletext_label_->set_padding(Insets::xy(24, 10));
+    teletext_box_->set_visible(false);
+
     overlay_ = &add<View>();
     overlay_->set_padding(Insets{ui::metric::screen_x, ui::metric::screen_y, ui::metric::screen_x, ui::metric::screen_y});
 
@@ -1600,6 +1610,10 @@ void PlayerScreen::start(Ui &ui) {
     subs_->set_visible(plane);
     subs_->clear_ass_track();
     if (second_for_ != e.path) clear_second_subtitle();  // another video (a reopen keeps it)
+    // Teletext: shown again after a reopen of this file; another file starts without.
+    teletext_pending_ = reopen_ && teletext_ > 0 ? teletext_ : reopen_ ? teletext_pending_ : 0;
+    teletext_ = 0;
+    teletext_box_->set_visible(false);
     if (added_audio_for_ != e.path) {  // another video: its own sound only
         added_audio_.clear();
         added_audio_name_.clear();
@@ -1720,6 +1734,13 @@ void PlayerScreen::apply_session() {
         const bool ok = playback_->add_audio_file(added_audio_);
         WNK_LOGI(kCat, "audio file %s again: %s", added_audio_name_.c_str(), ok ? "added" : "refused");
     }
+    if (teletext_pending_ > 0 && playback_->shows_teletext_pages()) {
+        const int page = teletext_pending_;
+        teletext_pending_ = 0;
+        teletext_go(s_.ctx->ui(), page);
+        hide_controls(s_.ctx->ui(), "teletext");
+        s_.ctx->ui().toast(tr("Teletext: Up and Down turn the page, OK for more, Back closes it."), 4000);
+    }
     if (reopen_) {  // the same file again: the viewer's tracks and delays
         const Reopen r = *reopen_;
         reopen_.reset();
@@ -1806,6 +1827,132 @@ void PlayerScreen::offer_audio_files(Ui &ui) {
         d->add_button(tr("Cancel"));
         u.show_dialog(std::move(d));
     });
+}
+
+void PlayerScreen::open_teletext(Ui &ui) {
+    if (!playback_) return;
+    if (!playback_->has_teletext()) {
+        ui.toast(tr("This file has no teletext."));
+        return;
+    }
+    if (!playback_->shows_teletext_pages()) {  // the TV decoder: VLC draws the pages in software
+        WNK_LOGI(kCat, "teletext: software path for its pages");
+        software_ = true;
+        teletext_pending_ = 100;  // start() keeps it for the reopened file
+        reopen(ui, tr("Playing in software to show teletext…"));
+        return;
+    }
+    close_panel(ui);
+    teletext_go(ui, 100);
+    hide_controls(ui, "teletext");
+    ui.toast(tr("Teletext: Up and Down turn the page, OK for more, Back closes it."), 4000);
+}
+
+void PlayerScreen::close_teletext() {
+    if (teletext_ == 0) return;
+    teletext_ = 0;
+    teletext_box_->set_visible(false);
+    if (playback_) playback_->set_teletext_page(0);
+    WNK_LOGI(kCat, "teletext: closed");
+}
+
+void PlayerScreen::teletext_go(Ui &ui, int page) {
+    if (!playback_) return;
+    if (page >= 1000) {  // a link of the page shown
+        playback_->set_teletext_page(page);
+        return;
+    }
+    if (page > 899) page = 100 + (page - 900);
+    if (page < 100) page = 899 - (99 - page);
+    teletext_ = page;
+    playback_->set_teletext_page(page);
+    teletext_label_->set_text(tr("Teletext page {page}", {{"page", std::to_string(page)}}) + "  ·  " +
+                              tr("OK for more"));
+    teletext_box_->set_visible(true);
+    (void)ui;
+    WNK_LOGI(kCat, "teletext: page %d", page);
+}
+
+bool PlayerScreen::teletext_key(Ui &ui, const input::ActionEvent &e) {
+    using input::Action;
+    using K = Playback::TeletextKey;
+    switch (e.action) {
+        case Action::Back:
+            if (is_press(e)) close_teletext();
+            return true;
+        case Action::Up:
+        case Action::ChannelUp:
+        case Action::Down:
+        case Action::ChannelDown:
+        case Action::Left:
+        case Action::Right:
+            if (is_press_or_repeat(e)) {
+                const int step = e.action == Action::Up || e.action == Action::ChannelUp       ? 1
+                                 : e.action == Action::Down || e.action == Action::ChannelDown ? -1
+                                 : e.action == Action::Right                                   ? 10
+                                                                                               : -10;
+                teletext_go(ui, teletext_ + step);
+            }
+            return true;
+        case Action::Confirm:
+            if (is_press(e)) teletext_menu(ui);
+            return true;
+        case Action::Red:
+        case Action::Green:
+        case Action::Yellow:
+        case Action::Blue:
+            if (is_press(e))
+                teletext_go(ui, e.action == Action::Red      ? K::TeletextRed
+                                : e.action == Action::Green  ? K::TeletextGreen
+                                : e.action == Action::Yellow ? K::TeletextYellow
+                                                             : K::TeletextBlue);
+            return true;
+        default: return false;  // playing, pausing, seeking: as without teletext
+    }
+}
+
+void PlayerScreen::teletext_menu(Ui &ui) {
+    using K = Playback::TeletextKey;
+    auto d = std::make_unique<Dialog>(tr("Teletext page {page}", {{"page", std::to_string(teletext_)}}));
+    d->add_button(tr("Page number"), [this](Ui &u) {
+        auto nd = std::make_unique<Dialog>(tr("Page number"), tr("From 100 to 899."));
+        auto &field = nd->body().add<TextField>(std::to_string(teletext_));
+        auto go = [this](Ui &u2, const std::string &text) {
+            int page = 0;
+            for (const char c : text) {
+                if (c < '0' || c > '9' || page > 899) {
+                    page = 0;
+                    break;
+                }
+                page = page * 10 + (c - '0');
+            }
+            if (page < 100 || page > 899) {
+                u2.toast(tr("A page is a number from 100 to 899."));
+                return false;
+            }
+            teletext_go(u2, page);
+            return true;
+        };
+        field.set_on_submit([go](Ui &u2, const std::string &text) {
+            if (go(u2, text)) u2.dismiss_dialog(u2.top_dialog());
+        });
+        nd->add_button(tr("Go"), [go, &field](Ui &u2) { go(u2, field.text()); });
+        nd->add_button(tr("Cancel"));
+        u.show_dialog(std::move(nd));
+        u.focus(&field);
+    });
+    d->add_button(tr("Links"), [this](Ui &u) {  // the coloured links at the page's foot, as the colour keys
+        auto ld = std::make_unique<Dialog>(tr("Links"), tr("The coloured links at the foot of the page."));
+        ld->set_panel_width(1240);  // five buttons in a row
+        ld->add_button(tr("Red"), [this](Ui &u2) { teletext_go(u2, K::TeletextRed); });
+        ld->add_button(tr("Green"), [this](Ui &u2) { teletext_go(u2, K::TeletextGreen); });
+        ld->add_button(tr("Yellow"), [this](Ui &u2) { teletext_go(u2, K::TeletextYellow); });
+        ld->add_button(tr("Blue"), [this](Ui &u2) { teletext_go(u2, K::TeletextBlue); });
+        ld->add_button(tr("Index"), [this](Ui &u2) { teletext_go(u2, K::TeletextIndex); });
+        u.show_dialog(std::move(ld));
+    });
+    d->add_button(tr("Close"), [this](Ui &) { close_teletext(); });
+    ui.show_dialog(std::move(d));  // Back: back to the page
 }
 
 void PlayerScreen::files_beside(Ui &ui, platform::FileKind kind, FilesShow show) {
@@ -2273,7 +2420,7 @@ void PlayerScreen::close(Ui &ui) {
         remember_position();
         auto held = std::make_shared<std::shared_ptr<Playback>>(std::move(playback_));
         for (View *v : {static_cast<View *>(video_), static_cast<View *>(art_), static_cast<View *>(subs_),
-                        static_cast<View *>(spinner_), static_cast<View *>(clock_view_), overlay_,
+                        static_cast<View *>(spinner_), static_cast<View *>(clock_view_), teletext_box_, overlay_,
                         static_cast<View *>(panel_)})
             v->set_visible(false);
         set_background(render::kBlack);
@@ -2376,6 +2523,7 @@ std::string PlayerScreen::now_playing_detail() const {
 
 bool PlayerScreen::on_action(Ui &ui, const input::ActionEvent &e) {
     using input::Action;
+    if (teletext_ > 0 && !controls_ && !panel_->visible() && teletext_key(ui, e)) return true;
     switch (e.action) {
         case Action::Back:
             // In a disc menu, the first Back brings the controls (the panel, leaving).
