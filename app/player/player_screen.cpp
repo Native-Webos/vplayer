@@ -17,6 +17,7 @@
 #include "subtitle_encoding.hpp"
 #include "tr.hpp"
 #include "player/clock_view.hpp"
+#include "player/vlc_vars.hpp"
 #include "ui/theme.hpp"
 
 #include "wnk/log.hpp"
@@ -1753,10 +1754,6 @@ void PlayerScreen::apply_session() {
 
 void PlayerScreen::offer_subtitle_files(Ui &ui, bool second) {
     if (queue_.empty()) return;
-    if (second && queue_.current().path.find("://") != std::string::npos) {
-        ui.toast(tr("A second subtitle can come from a USB drive only."));
-        return;
-    }
     files_beside(ui, platform::FileKind::Subtitle, [this, second](Ui &u, std::vector<std::pair<std::string, std::string>> files) {
         if (second) {  // text files the screen reads itself
             files.erase(std::remove_if(files.begin(), files.end(), [](const auto &f) {
@@ -2001,15 +1998,20 @@ void PlayerScreen::load_second_subtitle(Ui &ui, const std::string &path, const s
     ui.toast(tr("Loading {name}", {{"name", name}}));
     wnk::async::run_then_post<std::vector<TextCue>>(
         s_.ctx->pool(), s_.ctx->dispatcher(), lifetime_.weak(), wnk::async::CancellationToken{},
-        [path, name, encoding](const wnk::async::CancellationToken &) {
-            std::ifstream in(path, std::ios::binary);
+        [path, name, encoding, vlc = hold_vlc(s_.vlc)](const wnk::async::CancellationToken &) {
+            constexpr size_t kMax = 16u << 20;  // larger: not a subtitle file
             std::string bytes;
-            if (in) {
-                std::ostringstream ss;
-                ss << in.rdbuf();
-                bytes = ss.str();
+            if (path.find("://") != std::string::npos) {  // a share: through VLC, signed in as for playback
+                if (!read_with_vlc(vlc.get(), path, kMax, &bytes)) return std::vector<TextCue>{};
+            } else {
+                std::ifstream in(path, std::ios::binary);
+                if (in) {
+                    std::ostringstream ss;
+                    ss << in.rdbuf();
+                    bytes = ss.str();
+                }
+                if (bytes.size() > kMax) return std::vector<TextCue>{};
             }
-            if (bytes.size() > (16u << 20)) return std::vector<TextCue>{};  // not a subtitle file
             return parse_text_subtitles(name, is_utf8(bytes) ? bytes : to_utf8(bytes, encoding));
         },
         [this, which, name](std::vector<TextCue> cues) {

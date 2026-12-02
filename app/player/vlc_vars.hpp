@@ -10,6 +10,7 @@
 #include <string>
 
 struct libvlc_media_player_t;
+struct libvlc_instance_t;
 struct libvlc_equalizer_t;
 
 namespace vplayer {
@@ -45,6 +46,10 @@ bool set_player_bool(libvlc_media_player_t *mp, const char *name, bool value);
 // Whether the player's media has a teletext stream (VLC's "telx": pages, not only subtitles), as far
 // as the input has found its streams. False without libVLC.
 bool player_has_teletext(libvlc_media_player_t *mp);
+// A whole file read through VLC's access modules (smb://, nfs://, ftp://, sftp://, http://: the
+// sign-ins saved for playback apply), at most `max_bytes`. Blocking: a worker's. False when it
+// cannot be opened, is larger, or without libVLC.
+bool read_with_vlc(libvlc_instance_t *vlc, const std::string &mrl, size_t max_bytes, std::string *out);
 
 // The equalizer `fx` asks for (a preset, or its own bands), or null when off. The caller releases it
 // (libvlc_audio_equalizer_release).

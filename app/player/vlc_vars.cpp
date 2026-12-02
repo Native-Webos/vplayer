@@ -6,6 +6,7 @@
 #if VPLAYER_HAVE_LIBVLC
 #include <vlc/vlc.h>
 #include <vlc_common.h>
+#include <vlc_stream.h>
 #include <vlc_variables.h>
 
 #include <cstring>
@@ -88,6 +89,27 @@ bool set_player_bool(libvlc_media_player_t *mp, const char *name, bool value) {
     if (var_Type(obj, name) == 0 && var_Create(obj, name, VLC_VAR_BOOL) != VLC_SUCCESS) return false;
     return var_SetBool(obj, name, value) == VLC_SUCCESS;
 }
+bool read_with_vlc(libvlc_instance_t *vlc, const std::string &mrl, size_t max_bytes, std::string *out) {
+    if (vlc == nullptr || out == nullptr) return false;
+    // libVLC's instance starts with its libvlc_int_t, a VLC object (lib/libvlc_internal.h).
+    auto *libvlc = *reinterpret_cast<vlc_object_t **>(vlc);
+    stream_t *s = vlc_stream_NewURL(libvlc, mrl.c_str());
+    if (s == nullptr) return false;
+    out->clear();
+    char buf[64 * 1024];
+    bool ok = true;
+    for (;;) {
+        const ssize_t n = vlc_stream_Read(s, buf, sizeof buf);
+        if (n <= 0) break;
+        if (out->size() + static_cast<size_t>(n) > max_bytes) {
+            ok = false;
+            break;
+        }
+        out->append(buf, static_cast<size_t>(n));
+    }
+    vlc_stream_Delete(s);
+    return ok;
+}
 bool player_has_teletext(libvlc_media_player_t *mp) {
     libvlc_media_t *m = mp != nullptr ? libvlc_media_player_get_media(mp) : nullptr;
     if (m == nullptr) return false;
@@ -143,6 +165,7 @@ bool set_player_visualisation(libvlc_media_player_t *, const char *) { return fa
 bool set_stereo_options(libvlc_media_player_t *, const AudioEffects &) { return false; }
 bool set_player_bool(libvlc_media_player_t *, const char *, bool) { return false; }
 bool player_has_teletext(libvlc_media_player_t *) { return false; }
+bool read_with_vlc(libvlc_instance_t *, const std::string &, size_t, std::string *) { return false; }
 #endif
 
 }  // namespace vplayer
