@@ -128,18 +128,34 @@ static void Load(vlc_keystore_sys *sys) {
 
 /* ---- keystore ops (as modules/keystore/memory.c, then saved) ---- */
 
+static int same_value(const char *a, const char *b) {
+    return (a == NULL && b == NULL) || (a != NULL && b != NULL && strcmp(a, b) == 0);
+}
+
+/* The same protocol, server, port, path (an SMB share), realm and auth type: the user aside. */
+static int same_place(const vlc_keystore_entry *e, const char *const values[KEY_MAX]) {
+    for (unsigned k = 0; k < KEY_MAX; ++k)
+        if (k != KEY_USER && !same_value(e->ppsz_values[k], values[k])) return 0;
+    return 1;
+}
+
 static int Store(vlc_keystore *ks, const char *const values[KEY_MAX], const uint8_t *secret, size_t secret_len,
                  const char *label) {
     (void)label;
     vlc_keystore_sys *sys = ks->p_sys;
     int ret = VLC_EGENERIC;
     vlc_mutex_lock(&sys->lock);
-    vlc_keystore_entry *e = ks_list_find_entry(&sys->list, values, NULL);
-    if (e != NULL) {
-        vlc_keystore_release_entry(e);
-    } else {
-        e = ks_list_new_entry(&sys->list);
+    /* VLC stores a sign-in once the server took it: it replaces whatever was saved for the same
+     * place under any user name. Otherwise an older one (a password since changed, or another
+     * user) would stay, and be tried first, each time. */
+    vlc_keystore_entry *e = NULL;
+    for (unsigned i = 0; i < sys->list.i_count; ++i) {
+        vlc_keystore_entry *old = &sys->list.p_entries[i];
+        if (old->p_secret == NULL || !same_place(old, values)) continue;
+        vlc_keystore_release_entry(old);
+        if (e == NULL) e = old;
     }
+    if (e == NULL) e = ks_list_new_entry(&sys->list);
     if (e != NULL && ks_values_copy((const char **)e->ppsz_values, values) == 0 &&
         vlc_keystore_entry_set_secret(e, secret, secret_len) == 0)
         ret = Save(sys);
@@ -162,6 +178,9 @@ static unsigned int Find(vlc_keystore *ks, const char *const values[KEY_MAX], vl
         }
     }
     vlc_mutex_unlock(&sys->lock);
+    /* The app tells a saved sign-in that stopped working (a changed password) by this line before
+     * VLC's login dialog: the text is matched there (app/signin_notice.hpp, kSavedSigninFound). */
+    if (out.i_count > 0) msg_Dbg(ks, "saved sign-in found");
     *pp_entries = out.p_entries;
     return out.i_count;
 }
