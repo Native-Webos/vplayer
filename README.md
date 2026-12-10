@@ -35,6 +35,10 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
   ([docs/USB-DRIVES.md](docs/USB-DRIVES.md))
 - SMB 2/3 shares with sign-in (saved, encrypted where the TV can), DLNA servers found on the
   network, NFS, FTP and SFTP
+- Windows PCs found on the network, over WS-Discovery (as Explorer finds them) and NetBIOS; NetBIOS
+  names in smb:// addresses, and SMB1 shares (VLC's libdsm, patched to build against glibc 2.12)
+- Folders on a server bookmarked (hold OK on a folder), opened straight from the Network page
+- A refused sign-in says why (wrong password, account locked or disabled, no access to the share)
 - Folders in a grid or a list, sorted by name or by date (newest or oldest first): file dates on USB,
   SMB, NFS, SFTP and FTP servers that list with MLSD, the server's dates on DLNA
 - HTTP(S) and HLS streams, and M3U, PLS and XSPF playlists, IPTV lists with groups and channel logos
@@ -80,7 +84,6 @@ TV and desktop VLC 3.0, it does not yet have:
 
 - An embedded track as the second subtitle
 - Remote access from a phone (file upload and control)
-- SMB1 and NetBIOS names (VLC's libdsm does not build against the TV's glibc 2.12)
 - With the TV's decoder: deinterlace and colour adjustments, speeds other than 1× where the TV's
   decoder does not allow them, some subtitle formats, audio from another file and teletext pages;
   the software decoder does all of these

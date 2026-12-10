@@ -139,6 +139,40 @@ int64_t parse_dlna_date(const std::string &text) {
 
 // ---- helpers ----
 
+namespace {
+// The host in an address ("smb://user@OFFICE-PC:445/x" → "OFFICE-PC").
+std::string mrl_host(const std::string &mrl) {
+    const size_t p = mrl.find("://");
+    if (p == std::string::npos) return {};
+    std::string rest = mrl.substr(p + 3);
+    rest = rest.substr(0, rest.find_first_of("/?#"));
+    const size_t at = rest.rfind('@');
+    if (at != std::string::npos) rest.erase(0, at + 1);
+    if (!rest.empty() && rest[0] == '[') return rest.substr(0, rest.find(']') + 1);  // [IPv6]
+    return rest.substr(0, rest.find(':'));
+}
+bool host_is_address(const std::string &host) {
+    if (host.empty() || host[0] == '[') return true;
+    return std::all_of(host.begin(), host.end(), [](char c) { return (c >= '0' && c <= '9') || c == '.'; });
+}
+}  // namespace
+
+void merge_discovered(std::vector<NetEntry> *servers) {
+    std::vector<NetEntry> out;
+    for (auto &e : *servers) {
+        const std::string key = mrl_protocol(e.mrl) + '|' + lower(e.name);
+        auto same = std::find_if(out.begin(), out.end(), [&](const NetEntry &o) {
+            return mrl_protocol(o.mrl) + '|' + lower(o.name) == key;
+        });
+        if (same == out.end()) {
+            out.push_back(std::move(e));
+        } else if (host_is_address(mrl_host(same->mrl)) && !host_is_address(mrl_host(e.mrl))) {
+            *same = std::move(e);  // the named one
+        }
+    }
+    *servers = std::move(out);
+}
+
 std::string mrl_protocol(const std::string &mrl) {
     const size_t p = mrl.find("://");
     if (p == std::string::npos) return "FILE";
@@ -208,7 +242,11 @@ wnk::platform::FileEntry to_file_entry(const NetEntry &e) {
 std::string saved_places_json(const SavedPlaces &places) {
     nlohmann::json j;
     j["servers"] = nlohmann::json::array();
-    for (const auto &s : places.servers) j["servers"].push_back({{"name", s.name}, {"mrl", s.mrl}});
+    for (const auto &s : places.servers) {
+        nlohmann::json e = {{"name", s.name}, {"mrl", s.mrl}};
+        if (s.bookmark) e["bookmark"] = true;
+        j["servers"].push_back(std::move(e));
+    }
     j["urls"] = places.urls;
     return j.dump();
 }
@@ -224,7 +262,8 @@ SavedPlaces saved_places_from_json(const std::string &text) {
             e.mrl = s["mrl"].get<std::string>();
             e.name = s.contains("name") && s["name"].is_string() ? s["name"].get<std::string>() : mrl_display_name(e.mrl);
             e.kind = NetEntry::Kind::Server;
-            e.detail = tr("{protocol} · saved", {{"protocol", mrl_protocol(e.mrl)}});
+            e.bookmark = s.contains("bookmark") && s["bookmark"].is_boolean() && s["bookmark"].get<bool>();
+            e.detail = e.bookmark ? bookmark_detail(e.mrl) : tr("{protocol} · saved", {{"protocol", mrl_protocol(e.mrl)}});
             p.servers.push_back(std::move(e));
         }
     }
@@ -240,6 +279,43 @@ void remember_url(SavedPlaces *places, const std::string &url) {
     u.erase(std::remove(u.begin(), u.end(), url), u.end());
     u.insert(u.begin(), url);
     if (u.size() > 10) u.resize(10);
+}
+
+namespace {
+std::string with_slash(std::string mrl) {
+    if (!mrl.empty() && mrl.back() != '/') mrl += '/';
+    return mrl;
+}
+}  // namespace
+
+NetEntry bookmark_for(const NetEntry &folder, const std::string &server_name) {
+    NetEntry b;
+    b.mrl = with_slash(folder.mrl);
+    const std::string name = folder.name.empty() ? mrl_display_name(b.mrl) : folder.name;
+    b.name = server_name.empty() || lower(server_name) == lower(name) ? name : name + " · " + server_name;
+    b.kind = NetEntry::Kind::Server;
+    b.bookmark = true;
+    b.detail = bookmark_detail(b.mrl);
+    return b;
+}
+
+std::string bookmark_detail(const std::string &mrl) { return tr("{protocol} · bookmark", {{"protocol", mrl_protocol(mrl)}}); }
+
+bool is_saved(const SavedPlaces &places, const std::string &mrl) {
+    const std::string m = with_slash(mrl);
+    return std::any_of(places.servers.begin(), places.servers.end(),
+                       [&](const NetEntry &x) { return with_slash(x.mrl) == m; });
+}
+
+void unsave_place(SavedPlaces *places, const std::string &mrl) {
+    const std::string m = with_slash(mrl);
+    auto &v = places->servers;
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const NetEntry &x) { return with_slash(x.mrl) == m; }), v.end());
+}
+
+void save_place(SavedPlaces *places, const NetEntry &entry) {
+    unsave_place(places, entry.mrl);
+    places->servers.push_back(entry);
 }
 
 SavedPlaces load_saved_places(wnk::storage::KeyValueStore *store) {
@@ -279,6 +355,10 @@ class DemoBrowser final : public NetworkBrowser {
             add("Films", true);
             add("Series", true);
             add("Music", true);
+            add("Private", true);  // cannot be opened: the page stays on the NAS
+        } else if (mrl == "smb://nas/Private/") {
+            *error = "Access denied";
+            return false;
         } else if (mrl == "smb://nas/Films/") {
             add("Big Buck Bunny.mkv", false, 1700000000);   // 2023-11-14
             add("Sintel.mkv", false, 1650000000);           // 2022-04-15
@@ -466,6 +546,7 @@ class VlcBrowser final : public NetworkBrowser {
         sort_entries(&out);
         out.erase(std::unique(out.begin(), out.end(), [](const NetEntry &a, const NetEntry &b) { return a.mrl == b.mrl; }),
                   out.end());
+        merge_discovered(&out);  // a computer found over NetBIOS and WS-Discovery
         return out;
     }
 

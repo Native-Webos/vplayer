@@ -32,7 +32,7 @@ add_library(vplayer_tr STATIC tr.cpp "${VPLAYER_I18N_CPP}")
 target_include_directories(vplayer_tr PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(vplayer_tr PUBLIC wnk_i18n wnk_logging)
 
-add_executable(vplayer main.cpp vlc_engine.cpp library.cpp pages.cpp ui/theme.cpp ui/nav_rail.cpp ui/settings_screen.cpp ui/palette.cpp network.cpp network_page.cpp vlc_dialogs.cpp history.cpp app_settings.cpp subtitle_look.cpp clock_look.cpp playlist.cpp playlists_page.cpp music.cpp music_page.cpp search.cpp thumbnails.cpp opensubtitles.cpp root_usb.cpp subtitle_encoding.cpp play_queue.cpp video_library.cpp videos_page.cpp
+add_executable(vplayer main.cpp vlc_engine.cpp signin_notice.cpp library.cpp pages.cpp ui/theme.cpp ui/nav_rail.cpp ui/settings_screen.cpp ui/palette.cpp network.cpp network_page.cpp vlc_dialogs.cpp history.cpp app_settings.cpp subtitle_look.cpp clock_look.cpp playlist.cpp playlists_page.cpp music.cpp music_page.cpp search.cpp thumbnails.cpp opensubtitles.cpp root_usb.cpp subtitle_encoding.cpp play_queue.cpp video_library.cpp videos_page.cpp
         player/frame_sink.cpp player/vlc_playback.cpp player/vlc_vars.cpp player/demo_playback.cpp player/video_view.cpp
         player/player_screen.cpp player/vlc_source.cpp player/hw_playback.cpp player/subtitle_text.cpp player/text_subtitles.cpp
         player/subtitle_bitmap.cpp player/dovi_detect.cpp player/clock_view.cpp
@@ -265,12 +265,16 @@ if (NOT WNK_WEBOS)
     target_include_directories(test_dovi_detect PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${_kit}/tests/unit")
     target_link_libraries(test_dovi_detect PRIVATE wnk_media)
     add_test(NAME unit.vplayer.dovi_detect COMMAND test_dovi_detect)
-    add_executable(test_network tests/test_network.cpp network.cpp vlc_engine.cpp)
+    add_executable(test_network tests/test_network.cpp network.cpp vlc_engine.cpp signin_notice.cpp)
     target_link_libraries(test_network PRIVATE vplayer_tr)
     target_include_directories(test_network PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${_kit}/tests/unit")
     target_include_directories(test_network SYSTEM PRIVATE "${WNK_KIT_DIR}/third_party")
     target_link_libraries(test_network PRIVATE wnk_media wnk_platform wnk_storage wnk_async)
     add_test(NAME unit.vplayer.network COMMAND test_network)
+    add_executable(test_signin_notice tests/test_signin_notice.cpp signin_notice.cpp)
+    target_link_libraries(test_signin_notice PRIVATE vplayer_tr)
+    target_include_directories(test_signin_notice PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${_kit}/tests/unit")
+    add_test(NAME unit.vplayer.signin_notice COMMAND test_signin_notice)
     add_executable(test_history tests/test_history.cpp history.cpp)
     target_link_libraries(test_history PRIVATE vplayer_tr)
     target_include_directories(test_history PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${_kit}/tests/unit")

@@ -5,12 +5,14 @@
 // Back goes up a folder, then back to the servers. A file plays with the folder's other playable
 // entries as the queue.
 //
-// The red key on a saved server or a recent address forgets it.
+// The red key on a saved server or a recent address forgets it. A folder inside a server can be
+// bookmarked (OK held, or its "⋮"): it joins the saved servers and opens straight into the folder.
 #pragma once
 
 #include "network.hpp"
 #include "pages.hpp"
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -49,6 +51,9 @@ class NetworkPage : public Page {
     // Manage saved: the saved servers and addresses, each removable (after a confirmation).
     // A saved server's or address's options (its tile's "⋮", or OK held): edit, remove.
     void item_menu(wnk::ui::Ui &ui, size_t i);
+    // A folder's options inside a server (its tile's "⋮", or OK held): add it to the bookmarks (the
+    // saved servers, opened straight into it) or remove it, open it.
+    void folder_menu(wnk::ui::Ui &ui, size_t i);
     void edit_server(wnk::ui::Ui &ui, const NetEntry &entry);
     void confirm_remove(wnk::ui::Ui &ui, bool server, const NetEntry &entry);
     void remove_place(wnk::ui::Ui &ui, bool server, const std::string &mrl, const std::string &name);
@@ -66,6 +71,11 @@ class NetworkPage : public Page {
     std::vector<NetEntry> entries_;
     NetEntry server_;        // the server being browsed
     std::string folder_;     // its folder shown; empty: the root list
+    // Where open() was called from (a folder, or empty: the root list), shown again if the folder
+    // cannot be opened: an empty error page would hold no focus, so Back would leave the tab.
+    std::string from_folder_;
+    std::chrono::steady_clock::time_point opened_at_{};
+    bool loading_ = false;  // a listing is on its way
     float poll_ = 0;
     bool want_focus_ = false;
     SortMode sorted_ = SortMode::Name;  // the order entries_ is in
