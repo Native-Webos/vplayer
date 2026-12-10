@@ -1,0 +1,52 @@
+diff --git a/contrib/src/smb2/0002-reparse-point-directories.patch b/contrib/src/smb2/0002-reparse-point-directories.patch
+new file mode 100644
+index 0000000..fe63bc4
+--- /dev/null
++++ b/contrib/src/smb2/0002-reparse-point-directories.patch
+@@ -0,0 +1,34 @@
++Junctions and directory symlinks on Windows shares: a reparse point that is also a directory stays
++a directory (the server follows it), instead of a link that VLC can neither list nor open.
++--- libsmb2/lib/libsmb2.c.orig
+++++ libsmb2/lib/libsmb2.c
++@@ -322,7 +322,8 @@
++                 if (fs.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY) {
++                         ent->dirent.st.smb2_type = SMB2_TYPE_DIRECTORY;
++                 }
++-                if (fs.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) {
+++                if ((fs.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) &&
+++                    !(fs.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY)) {
++                         ent->dirent.st.smb2_type = SMB2_TYPE_LINK;
++                 }
++                 ent->dirent.st.smb2_nlink = 0;
++@@ -1836,7 +1837,8 @@
++         if (fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY) {
++                 st->smb2_type = SMB2_TYPE_DIRECTORY;
++         }
++-        if (fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) {
+++        if ((fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) &&
+++                    !(fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY)) {
++                 st->smb2_type = SMB2_TYPE_LINK;
++         }
++         st->smb2_nlink      = fs->standard.number_of_links;
++@@ -1945,7 +1947,8 @@
++                 if (fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY) {
++                         st->smb2_type = SMB2_TYPE_DIRECTORY;
++                 }
++-                if (fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) {
+++                if ((fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_REPARSE_POINT) &&
+++                    !(fs->basic.file_attributes & SMB2_FILE_ATTRIBUTE_DIRECTORY)) {
++                         st->smb2_type = SMB2_TYPE_LINK;
++                 }
++                 st->smb2_nlink      = fs->standard.number_of_links;
+diff --git a/contrib/src/smb2/rules.mak b/contrib/src/smb2/rules.mak
+index d9d832e..e182c07 100644
+--- a/contrib/src/smb2/rules.mak
++++ b/contrib/src/smb2/rules.mak
+@@ -16,6 +16,7 @@ smb2: libsmb2-$(SMB2_VERSION).tar.gz .sum-smb2
+ 	$(UNPACK)
+ 	$(APPLY) $(SRC)/smb2/0001-cmake-add-ENABLE_LIBKRB5-and-ENABLE_GSSAPI-options.patch
+ 	$(APPLY) $(SRC)/smb2/0001-fix-Fixed-undeclared-identifier-ENXIO-in-android.patch
++	$(APPLY) $(SRC)/smb2/0002-reparse-point-directories.patch
+ 	$(MOVE)
+ 
+ SMB2_CONF := -DENABLE_LIBKRB5=OFF

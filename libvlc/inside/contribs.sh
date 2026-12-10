@@ -56,14 +56,14 @@ if [[ -n "${CONTRIB_MIRROR:-}" ]]; then
 fi
 make -j"$JOBS" fetch
 if [[ "${FETCH_ONLY:-}" == 1 ]]; then
-    make .sum-smb2    # built below, not in the default set
+    make .sum-smb2 .sum-libdsm .sum-libtasn1    # built below, not in the default set (libtasn1: libdsm's)
     echo "=== contrib tarballs: $VLC_SRC/contrib/tarballs ==="
     exit 0
 fi
 # Contrib builds are not all parallel-safe at the top level; each package builds with -j inside.
 make -j"$JOBS" -k || make
-# Not selected by default on Linux: SMB2/3 shares (VLC's smb2 module). libdsm (SMB1 and NetBIOS
-# discovery) is left out: it does not build against glibc 2.12's headers (struct timespec defined
-# twice), and SMB1 is off by default on current Windows and NAS systems.
-make -j"$JOBS" .smb2
+# Not selected by default on Linux: SMB2/3 shares (VLC's smb2 module), and libdsm: NetBIOS
+# discovery of Windows PCs (VLC's dsm services discovery), NetBIOS names in smb:// addresses, and
+# SMB1 shares. libdsm builds against glibc 2.12 with patches/vlc/0017.
+make -j"$JOBS" .smb2 .libdsm
 echo "=== contribs done: $CONTRIB_PREFIX ==="

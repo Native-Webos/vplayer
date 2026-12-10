@@ -60,11 +60,11 @@ CONFIGURE_ARGS=(
     --enable-gles2 --enable-pulse --enable-alsa
     --enable-lua --enable-sout --enable-vlm
     --enable-vlc
-    --enable-smb2 --disable-dsm
+    --enable-smb2 --enable-dsm
     --enable-merge-ffmpeg
     vlc_cv_replace_decl_ffsll=yes
 )
-# ^ smb2: SMB2/3 shares (libsmb2). dsm (libdsm, SMB1) is not built: see contribs.sh.
+# ^ smb2: SMB2/3 shares (libsmb2). dsm (libdsm): Windows PCs found over NetBIOS, NetBIOS names, SMB1.
 #   merge-ffmpeg: one avcodec plugin for decoding, demuxing and parsing, instead of FFmpeg linked
 #   into three plugins (about 25 MB of the runtime).
 #   vlc_cv_replace_decl_ffsll: glibc 2.12 declares ffsll in <string.h> only, and VLC looks in

@@ -63,9 +63,12 @@ VOL_HOME      := vplayer-home
 # build/ as a symlink: its target, mounted at its own path so the link resolves in the containers.
 BUILD_REAL := $(if $(shell test -L $(ROOT)/build && test -d $(ROOT)/build && echo y),$(realpath $(ROOT)/build))
 VOLUMES  := $(if $(BUILD_REAL),-v $(BUILD_REAL):$(BUILD_REAL)) -v $(VOL_APP_BUILD):$(ROOT)/app/build
-# In build/: libvlc/build.sh's steps finished (it has no marker of its own).
-CONTRIBS_DONE := build/libvlc/.contribs-done
-RUNTIME_DONE  := build/libvlc/.runtime-done
+# In build/: libvlc/build.sh's steps finished (it has no marker of its own). Each marker is named
+# after a checksum of what its step builds from, so a tree built before a change to those (another
+# contrib, a configure flag, a patch) builds the step again; the contribs' own stamps keep that short.
+input_sum      = $(firstword $(shell cat $(sort $(wildcard $(addprefix $(ROOT)/,$(1)))) | cksum))
+CONTRIBS_DONE := build/libvlc/.contribs-done-$(call input_sum,libvlc/inside/contribs.sh libvlc/patches/vlc/*contrib*.patch)
+RUNTIME_DONE  := build/libvlc/.runtime-done-$(call input_sum,libvlc/inside/vlc.sh libvlc/inside/modules.sh libvlc/patches/vlc/*.patch)
 DIST_IN  := app/build/webos-release/dist
 DIST     := dist
 

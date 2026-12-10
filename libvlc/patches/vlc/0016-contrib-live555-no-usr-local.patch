@@ -1,0 +1,13 @@
+diff --git a/contrib/src/live555/rules.mak b/contrib/src/live555/rules.mak
+index 580020c..49f700b 100644
+--- a/contrib/src/live555/rules.mak
++++ b/contrib/src/live555/rules.mak
+@@ -79,6 +79,8 @@ endif
+ 		-e 's%COMPILE_OPTS =%COMPILE_OPTS = $$(EXTRA_CFLAGS)%' $(UNPACK_DIR)/config.$(LIVE_TARGET)
+ 	# We want 64bits offsets and PIC on Linux
+ 	sed -e 's%-D_FILE_OFFSET_BITS=64%-D_FILE_OFFSET_BITS=64\ -fPIC\ -DPIC%' -i.orig $(UNPACK_DIR)/config.linux
++	# No host include path in a cross build (buildroot toolchains reject it as unsafe)
++	sed -e 's%-I/usr/local/include%%' -i.orig $(UNPACK_DIR)/config.linux
+ 	# Disable Locale for Solaris
+ 	sed -e 's%-DSOLARIS%-DSOLARIS -DXLOCALE_NOT_USED%' -i.orig $(UNPACK_DIR)/config.solaris-*bit
+ ifdef HAVE_ANDROID

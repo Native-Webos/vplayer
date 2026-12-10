@@ -28,3 +28,5 @@ build_module wnk_bridge "$ROOT/modules/wnk_bridge/wnk_bridge.c" stream_out
 # VLC's keystore list helpers (modules/keystore/list_util.c), compiled in.
 build_module wnk_keystore "$ROOT/modules/wnk_keystore/wnk_keystore.c" keystore \
     "$VLC_SRC/modules/keystore/list_util.c" -I"$VLC_SRC/modules/keystore"
+# Windows computers found over WS-Discovery (the parser is tested on its own: modules/wnk_wsd/test_wsd_parse.c).
+build_module wnk_wsd "$ROOT/modules/wnk_wsd/wnk_wsd.c" services_discovery "$ROOT/modules/wnk_wsd/wsd_parse.c"
