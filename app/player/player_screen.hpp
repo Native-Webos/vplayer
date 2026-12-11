@@ -114,6 +114,8 @@ class PlayerScreen : public wnk::ui::Screen {
     VideoView &video() { return *video_; }
     const wnk::platform::FileEntry &current() const { return queue_.current(); }
     void toggle_pause(wnk::ui::Ui &ui);
+    // Home or another app in front: paused (not resumed on return; OK or Play goes on).
+    void pause_for_background();
     void skip(wnk::ui::Ui &ui, int64_t delta_ms);
     void go_to(wnk::ui::Ui &ui, int delta);  // next (+1) / previous (-1) file in the queue
     bool has_next() const { return queue_.has_next(); }
