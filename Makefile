@@ -169,16 +169,16 @@ shots: kit volumes ## screenshots of the main screens: [OUT=build/shots] [SAMPLE
 
 contribs: volumes ## VLC's third-party libraries (~1 h the first time)
 	@if $(IN) test -e $(CONTRIBS_DONE); then echo "contribs: built"; else \
-		$(LIBVLC) contribs && $(IN) touch $(CONTRIBS_DONE); fi
+		$(LIBVLC) contribs && $(IN) sh -c 'rm -f build/libvlc/.contribs-done* && touch $(CONTRIBS_DONE)'; fi
 
 libvlc: contribs ## libvlc + plugins + our modules → build/libvlc/runtime
 	@if $(IN) test -e $(RUNTIME_DONE); then echo "libvlc: built"; else \
-		$(LIBVLC) vlc && $(IN) touch $(RUNTIME_DONE); fi
+		$(LIBVLC) vlc && $(IN) sh -c 'rm -f build/libvlc/.runtime-done* && touch $(RUNTIME_DONE)'; fi
 
 libvlc-rebuild: contribs ## rebuild libvlc + modules (after a patch or a modules/ change)
 	$(IN) rm -f $(RUNTIME_DONE)
 	$(LIBVLC) vlc
-	$(IN) touch $(RUNTIME_DONE)
+	$(IN) sh -c 'rm -f build/libvlc/.runtime-done* && touch $(RUNTIME_DONE)'
 
 modules: libvlc ## rebuild only our VLC modules (modules/) into the runtime
 	$(LIBVLC) modules
