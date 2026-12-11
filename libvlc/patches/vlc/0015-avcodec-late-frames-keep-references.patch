@@ -1,0 +1,35 @@
+avcodec: video: when late, skip only frames nothing refers to, never whole blocks
+
+More than 11 late frames dropped the next blocks whatever they held, references included,
+so the picture broke into blocks until the next keyframe. The software decoder starts every
+seek about 1.5 s late, so on the TV each seek in a WMV gave seconds of blocks.
+
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -920,19 +920,12 @@
+         return false;
+ 
+     *b_need_output_picture = false;
+-    if( p_sys->i_late_frames < 12 )
+-    {
+-        p_context->skip_frame =
+-                (p_sys->i_skip_frame <= AVDISCARD_NONREF) ?
+-                AVDISCARD_NONREF : p_sys->i_skip_frame;
+-    }
+-    else
+-    {
+-        /* picture too late, won't decode
+-         * but break picture until a new I, and for mpeg4 ...*/
+-        p_sys->i_late_frames--; /* needed else it will never be decrease */
+-        return true;
+-    }
++    /* Still decode the frames others refer to (only the rest is skipped, nothing is shown): a
++     * dropped block broke the picture into blocks until the next keyframe, often 10 s away (WMV),
++     * after the few late frames that follow every seek. Too late for good: check_block_being_late. */
++    p_context->skip_frame =
++            (p_sys->i_skip_frame <= AVDISCARD_NONREF) ?
++            AVDISCARD_NONREF : p_sys->i_skip_frame;
+     return false;
+ }
+ 
