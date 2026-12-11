@@ -576,6 +576,15 @@ class App : public wnk::app::Delegate {
         WNK_LOGI(kCat, "started");
     }
 
+    // Home, or another app in front: the playing video or music pauses (webOS would let it play on,
+    // unseen). It stays paused on return.
+    void on_lifecycle(wnk::app::Context &, const wnk::app::Lifecycle::Transition &t) override {
+        if (t.to != wnk::app::State::Suspended) return;
+        if (nav_ != nullptr)
+            if (auto *p = dynamic_cast<vplayer::PlayerScreen *>(nav_->top())) p->pause_for_background();
+        if (background_) background_->pause_for_background();
+    }
+
     void on_relaunch(wnk::app::Context &ctx, const std::string &params_json) override {
         apply_launch_params(ctx, params_json);
     }

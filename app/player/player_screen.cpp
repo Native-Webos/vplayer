@@ -2281,6 +2281,17 @@ void PlayerScreen::toggle_pause(Ui &ui) {
     show_controls(ui, false);
 }
 
+void PlayerScreen::pause_for_background() {
+    // Opening too: libVLC holds the pause until the file is open. A stream that cannot pause
+    // (live) is stopped by libVLC instead.
+    if (!playback_) return;
+    const PlayState st = playback_->state();
+    if (st != PlayState::Playing && st != PlayState::Opening) return;
+    WNK_LOGI(kCat, "paused: the app went to the background");
+    playback_->set_pause(true);
+    play_->set_paused(true);
+}
+
 void PlayerScreen::skip(Ui &ui, int64_t delta_ms) {
     if (!playback_ || !playback_->seekable()) {
         ui.toast(tr("This stream cannot be skipped."));
