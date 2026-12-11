@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "vlc_engine.hpp"
 
+#include "signin_notice.hpp"
 #include "wnk/log.hpp"
 
 #include <algorithm>
@@ -83,6 +84,10 @@ void on_vlc_log(void *, int level, const libvlc_log_t *ctx, const char *fmt, va_
     const char *module = nullptr, *file = nullptr;
     unsigned line = 0;
     libvlc_log_get_context(ctx, &module, &file, &line);
+    // The saved-sign-in marker is a debug line of our keystore module: seen by the sign-in notices
+    // (signin_notice.hpp) whether or not debug lines are logged.
+    const bool saved_signin = level < LIBVLC_NOTICE && fmt != nullptr && std::strstr(fmt, kSavedSigninFound) != nullptr;
+    if (saved_signin) signin_notices().on_log(kSavedSigninFound);
     if (level < LIBVLC_NOTICE) {
         if (!g_debug_any || module == nullptr) return;
         std::lock_guard<std::mutex> lock(g_debug_mu);
@@ -93,6 +98,7 @@ void on_vlc_log(void *, int level, const libvlc_log_t *ctx, const char *fmt, va_
     va_copy(copy, args);
     std::vsnprintf(msg, sizeof msg, fmt, copy);
     va_end(copy);
+    if (level >= LIBVLC_WARNING) signin_notices().on_log(msg);  // a server refusing a sign-in
     if (level >= LIBVLC_ERROR) {
         WNK_LOGE(kCat, "[%s] %s", module ? module : "?", msg);
     } else if (level >= LIBVLC_WARNING) {

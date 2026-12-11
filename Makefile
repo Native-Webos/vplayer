@@ -63,9 +63,12 @@ VOL_HOME      := vplayer-home
 # build/ as a symlink: its target, mounted at its own path so the link resolves in the containers.
 BUILD_REAL := $(if $(shell test -L $(ROOT)/build && test -d $(ROOT)/build && echo y),$(realpath $(ROOT)/build))
 VOLUMES  := $(if $(BUILD_REAL),-v $(BUILD_REAL):$(BUILD_REAL)) -v $(VOL_APP_BUILD):$(ROOT)/app/build
-# In build/: libvlc/build.sh's steps finished (it has no marker of its own).
-CONTRIBS_DONE := build/libvlc/.contribs-done
-RUNTIME_DONE  := build/libvlc/.runtime-done
+# In build/: libvlc/build.sh's steps finished (it has no marker of its own). Each marker is named
+# after a checksum of what its step builds from, so a tree built before a change to those (another
+# contrib, a configure flag, a patch) builds the step again; the contribs' own stamps keep that short.
+input_sum      = $(firstword $(shell cat $(sort $(wildcard $(addprefix $(ROOT)/,$(1)))) | cksum))
+CONTRIBS_DONE := build/libvlc/.contribs-done-$(call input_sum,libvlc/inside/contribs.sh libvlc/patches/vlc/*contrib*.patch)
+RUNTIME_DONE  := build/libvlc/.runtime-done-$(call input_sum,libvlc/inside/vlc.sh libvlc/inside/modules.sh libvlc/patches/vlc/*.patch)
 DIST_IN  := app/build/webos-release/dist
 DIST     := dist
 
@@ -166,16 +169,16 @@ shots: kit volumes ## screenshots of the main screens: [OUT=build/shots] [SAMPLE
 
 contribs: volumes ## VLC's third-party libraries (~1 h the first time)
 	@if $(IN) test -e $(CONTRIBS_DONE); then echo "contribs: built"; else \
-		$(LIBVLC) contribs && $(IN) touch $(CONTRIBS_DONE); fi
+		$(LIBVLC) contribs && $(IN) sh -c 'rm -f build/libvlc/.contribs-done* && touch $(CONTRIBS_DONE)'; fi
 
 libvlc: contribs ## libvlc + plugins + our modules → build/libvlc/runtime
 	@if $(IN) test -e $(RUNTIME_DONE); then echo "libvlc: built"; else \
-		$(LIBVLC) vlc && $(IN) touch $(RUNTIME_DONE); fi
+		$(LIBVLC) vlc && $(IN) sh -c 'rm -f build/libvlc/.runtime-done* && touch $(RUNTIME_DONE)'; fi
 
 libvlc-rebuild: contribs ## rebuild libvlc + modules (after a patch or a modules/ change)
 	$(IN) rm -f $(RUNTIME_DONE)
 	$(LIBVLC) vlc
-	$(IN) touch $(RUNTIME_DONE)
+	$(IN) sh -c 'rm -f build/libvlc/.runtime-done* && touch $(RUNTIME_DONE)'
 
 modules: libvlc ## rebuild only our VLC modules (modules/) into the runtime
 	$(LIBVLC) modules

@@ -135,3 +135,72 @@ TEST("sort_net_entries") {
     sort_net_entries(&dirs, SortMode::Newest);
     CHECK_EQ(order(dirs), std::string("Season 2,Season 1,Extras"));
 }
+
+TEST("merge_discovered") {
+    auto server = [](const std::string &name, const std::string &mrl) {
+        NetEntry e;
+        e.name = name;
+        e.mrl = mrl;
+        e.kind = K::Server;
+        return e;
+    };
+    // WS-Discovery (by address) and NetBIOS (by name) find the same computer: the named one stays,
+    // where the address one was.
+    std::vector<NetEntry> v = {server("NAS", "smb://192.0.2.10/"), server("Media", "upnp://http://x/"),
+                               server("nas", "smb://NAS"), server("LAPTOP", "smb://192.0.2.20/")};
+    merge_discovered(&v);
+    CHECK_EQ(v.size(), size_t(3));
+    CHECK_EQ(v[0].mrl, std::string("smb://NAS"));
+    CHECK_EQ(v[1].mrl, std::string("upnp://http://x/"));
+    CHECK_EQ(v[2].mrl, std::string("smb://192.0.2.20/"));  // only by address: kept
+
+    // The named one first: still the named one.
+    v = {server("OFFICE-PC", "smb://OFFICE-PC"), server("OFFICE-PC", "smb://192.0.2.30/")};
+    merge_discovered(&v);
+    CHECK_EQ(v.size(), size_t(1));
+    CHECK_EQ(v[0].mrl, std::string("smb://OFFICE-PC"));
+
+    // The same name over another protocol, or two different names: all kept.
+    v = {server("NAS", "smb://NAS"), server("NAS", "nfs://NAS/"), server("NAS2", "smb://10.0.0.2/")};
+    merge_discovered(&v);
+    CHECK_EQ(v.size(), size_t(3));
+}
+
+TEST("bookmarks") {
+    NetEntry folder;
+    folder.name = "Films";
+    folder.mrl = "smb://NAS/Media/Films";  // VLC may list a folder without its final '/'
+    folder.kind = K::Folder;
+    const NetEntry b = bookmark_for(folder, "NAS");
+    CHECK_EQ(b.name, std::string("Films \xC2\xB7 NAS"));
+    CHECK_EQ(b.mrl, std::string("smb://NAS/Media/Films/"));
+    CHECK(b.kind == K::Server);
+    CHECK_EQ(b.detail, std::string("SMB \xC2\xB7 bookmark"));
+    // A share named like its server, or no server name: the folder's name alone.
+    folder.name = "nas";
+    CHECK_EQ(bookmark_for(folder, "NAS").name, std::string("nas"));
+    CHECK_EQ(bookmark_for(folder, "").name, std::string("nas"));
+
+    SavedPlaces p;
+    CHECK(!is_saved(p, "smb://NAS/Media/Films/"));
+    save_place(&p, b);
+    CHECK(is_saved(p, "smb://NAS/Media/Films"));  // the final '/' aside
+    CHECK(is_saved(p, "smb://NAS/Media/Films/"));
+    CHECK(!is_saved(p, "smb://NAS/Media/"));
+    save_place(&p, b);  // again: replaced, not doubled
+    CHECK_EQ(p.servers.size(), size_t(1));
+    // Kept with the saved servers, still a bookmark after a restart.
+    const SavedPlaces loaded = saved_places_from_json(saved_places_json(p));
+    CHECK(loaded.servers.size() == 1);
+    CHECK(loaded.servers[0].bookmark);
+    CHECK_EQ(loaded.servers[0].detail, std::string("SMB \xC2\xB7 bookmark"));
+    // A server saved by address is not one.
+    NetEntry server;
+    server.mrl = "smb://NAS/";
+    server.name = "NAS";
+    SavedPlaces q;
+    save_place(&q, server);
+    CHECK(!saved_places_from_json(saved_places_json(q)).servers[0].bookmark);
+    unsave_place(&p, "smb://NAS/Media/Films");
+    CHECK(p.servers.empty());
+}

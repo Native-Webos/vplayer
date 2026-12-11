@@ -339,6 +339,10 @@ class MainScreen : public Screen {
         // again to exit" (the shell's, done here so that its toast is in the app's language: main()
         // turns the shell's off).
         if (e.action == input::Action::Back && current_ != Tab::Video) {
+            // The page first, even when the focus is on the tabs (an empty folder has nothing to
+            // focus): it goes up a folder if it is in one.
+            vplayer::Page *page = pages_[static_cast<size_t>(current_)];
+            if (page != nullptr && !ui.has_focus_within(page) && page->on_action(ui, e)) return true;
             if (e.phase == input::Phase::Press) {
                 show(ui, Tab::Video);
                 ui.focus(&rail_->item(rail_index(Tab::Video)));

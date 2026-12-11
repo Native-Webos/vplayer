@@ -103,7 +103,8 @@ NetworkPage::NetworkPage(Services &services, libvlc_instance_t *vlc)
     items_ = &body.add<ui::ItemsView>("network");
     main_items_ = items_;
     items_->has_menu = [this](size_t i) {
-        return folder_.empty() && i < root_.size() && (root_[i].what == Item::Saved || root_[i].what == Item::Recent);
+        if (!folder_.empty()) return i < entries_.size() && entries_[i].kind == NetEntry::Kind::Folder;  // bookmark it
+        return i < root_.size() && (root_[i].what == Item::Saved || root_[i].what == Item::Recent);
     };
     items_->on_menu = [this](Ui &u, size_t i) { item_menu(u, i); };
     items_->on_activate = [this](Ui &ui, size_t i) { activate(ui, i); };
@@ -144,7 +145,11 @@ void NetworkPage::apply_view(Ui &ui) {
 
 void NetworkPage::show_items() {
     if (!folder_.empty()) {
-        items_->set_specs(entries_.size(), [this](size_t i) { return entry_tile(entries_[i]); });
+        items_->set_specs(entries_.size(), [this](size_t i) {
+            TileSpec t = entry_tile(entries_[i]);
+            if (entries_[i].kind == NetEntry::Kind::Folder) t.on_menu = [this, i](Ui &u) { folder_menu(u, i); };
+            return t;
+        });
         return;
     }
     items_->set_specs(root_.size(), [this](size_t i) {
@@ -163,7 +168,11 @@ void NetworkPage::show_items() {
                 t.icon_url = ui::icon("server");
                 break;
             case Item::Saved:
-            case Item::Found: t = entry_tile(r.entry); break;
+            case Item::Found:
+                t = entry_tile(r.entry);
+                // A saved share or folder (a bookmark) rather than a whole server.
+                if (r.what == Item::Saved && (r.entry.bookmark || !mrl_parent(r.entry.mrl).empty())) t.icon_url = ui::icon("folder");
+                break;
             case Item::Recent:
                 t.title = mrl_display_name(r.entry.mrl);
                 t.subtitle = tr("{protocol} · recently opened", {{"protocol", mrl_protocol(r.entry.mrl)}});
@@ -231,6 +240,7 @@ void NetworkPage::set_crumbs() {
 
 void NetworkPage::show_root(Ui &ui, bool keep_focus) {
     listing_.cancel();
+    loading_ = false;
     const bool had_focus = ui.has_focus_within(this);
     const size_t focused = had_focus ? items_->focused_index() : 0;
     folder_.clear();
@@ -250,26 +260,33 @@ void NetworkPage::show_root(Ui &ui, bool keep_focus) {
     count_->set_text(trn("{n} server", "{n} servers", static_cast<int64_t>(servers)));
     view_ctl_->set_dates_available(false);  // servers: by name
     show_items();
-    message_->set_visible(false);
-    const std::string remove = places_.servers.empty() && places_.urls.empty()
-                                   ? std::string()
-                                   : tr("Hold OK on a saved server for its options (edit, remove), or click its three dots.");
-    hint_->set_text(found_.empty() ? tr("Looking for media servers on this network…") + " " + remove : remove);
+    // Tiles first, then the message lets go of the focus (it held it in an empty folder).
     if ((keep_focus && had_focus) || want_focus_) {
         want_focus_ = false;
         items_->focus_index(ui, std::min(focused, root_.size() - 1));
     }
+    message_->set_visible(false);
+    message_->set_focusable(false);
+    const std::string remove =
+        places_.servers.empty() && places_.urls.empty()
+            ? std::string()
+            : tr("Hold OK on a saved server or bookmark for its options (edit, remove), or click its three dots.");
+    hint_->set_text(found_.empty() ? tr("Looking for media servers on this network…") + " " + remove : remove);
 }
 
 void NetworkPage::open(Ui &ui, const NetEntry &server, const std::string &mrl, const std::string &focus_mrl) {
     listing_.cancel();
     listing_ = wnk::async::CancellationSource();
+    // A second open before the first arrived keeps the first one's starting point.
+    if (!loading_) from_folder_ = folder_;
+    loading_ = true;
+    opened_at_ = std::chrono::steady_clock::now();
     server_ = server;
     folder_ = mrl;
     want_focus_ = true;
     set_crumbs();
     count_->set_text(tr("Loading…"));
-    hint_->set_text(tr("Back: up a folder"));
+    hint_->set_text(tr("Back: up a folder. Hold OK on a folder to bookmark it."));
     // The tiles stay until the listing arrives: clearing them would drop focus onto the tabs, and
     // focusing a tab switches pages.
     NetworkBrowser *b = browser_.get();
@@ -289,6 +306,27 @@ void NetworkPage::open(Ui &ui, const NetEntry &server, const std::string &mrl, c
 void NetworkPage::show_entries(Ui &ui, std::vector<NetEntry> entries, const std::string &error,
                                const std::string &focus_mrl) {
     if (folder_.empty()) return;  // went back meanwhile
+    loading_ = false;
+    if (!error.empty()) {
+        // Not opened: stay where the viewer was (its tiles are still shown) rather than on an empty
+        // page that holds no focus. A cancelled sign-in needs no message.
+        const bool cancelled = s_.login_cancelled >= opened_at_;
+        const std::string name = mrl_display_name(folder_);
+        WNK_LOGI(kCat, "browse %s: not opened%s: %s", loggable(folder_).c_str(), cancelled ? " (sign-in cancelled)" : "",
+                 error.c_str());
+        if (!cancelled) ui.toast(tr("Cannot open {name}: {error}", {{"name", name}, {"error", error}}), 6000);
+        if (from_folder_.empty()) {
+            want_focus_ = false;  // the tile it was opened from keeps the focus
+            show_root(ui, true);
+            return;
+        }
+        folder_ = from_folder_;
+        set_crumbs();
+        const size_t n = entries_.size();
+        count_->set_text(trn("{n} item", "{n} items", static_cast<int64_t>(n)));
+        if (n > 0 && !ui.has_focus_within(this)) items_->focus_index(ui, 0);
+        return;
+    }
     entries_ = std::move(entries);
     // Dates where the server gave them (DLNA); SMB, NFS, SFTP and FTP listings have none.
     view_ctl_->set_dates_available(net_has_dates(entries_));
@@ -296,9 +334,16 @@ void NetworkPage::show_entries(Ui &ui, std::vector<NetEntry> entries, const std:
     if (sorted_ != SortMode::Name) sort_net_entries(&entries_, sorted_);  // listed by name
     const size_t n = entries_.size();
     count_->set_text(trn("{n} item", "{n} items", static_cast<int64_t>(n)));
-    show_items();
-    message_->set_text(!error.empty() ? tr("This folder cannot be opened.") + "\n" + error : tr("This folder is empty."));
+    // An empty folder: the message takes the focus before the tiles go, else it would fall onto the
+    // navigation rail (which switches pages) and Back would not reach this page.
+    message_->set_text(tr("This folder is empty. Back: up a folder."));
     message_->set_visible(n == 0);
+    if (n == 0) message_->set_focusable(true);
+    if (n == 0 && (want_focus_ || ui.has_focus_within(this))) {
+        want_focus_ = false;
+        ui.focus(message_);
+    }
+    show_items();
     if (n > 0 && (want_focus_ || ui.has_focus_within(this))) {
         want_focus_ = false;
         size_t index = 0;
@@ -306,6 +351,7 @@ void NetworkPage::show_entries(Ui &ui, std::vector<NetEntry> entries, const std:
             if (entries_[i].mrl == focus_mrl) index = i;
         items_->focus_index(ui, index);
     }
+    if (n > 0) message_->set_focusable(false);  // after the tiles took the focus
     WNK_LOGI(kCat, "browse %s: %zu entries%s%s", folder_.c_str(), n, error.empty() ? "" : ", error: ", error.c_str());
 }
 
@@ -372,8 +418,37 @@ void NetworkPage::forget(Ui &ui, size_t i) {
     if (r.what == Item::Saved || r.what == Item::Recent) confirm_remove(ui, r.what == Item::Saved, r.entry);
 }
 
+void NetworkPage::folder_menu(Ui &ui, size_t i) {
+    if (folder_.empty() || i >= entries_.size() || entries_[i].kind != NetEntry::Kind::Folder) return;
+    const NetEntry e = entries_[i];
+    auto d = std::make_unique<Dialog>(e.name, loggable(e.mrl));
+    if (is_saved(places_, e.mrl)) {
+        d->add_button(tr("Remove bookmark"), [this, e](Ui &u) {
+            unsave_place(&places_, e.mrl);
+            save_places();
+            WNK_LOGI(kCat, "removed bookmark %s", loggable(e.mrl).c_str());
+            u.toast(tr("Removed from bookmarks: {name}", {{"name", e.name}}));
+        });
+    } else {
+        d->add_button(tr("Add to bookmarks"), [this, e](Ui &u) {
+            const NetEntry b = bookmark_for(e, server_.name);
+            save_place(&places_, b);
+            save_places();
+            WNK_LOGI(kCat, "bookmarked %s", loggable(b.mrl).c_str());
+            u.toast(tr("Added to bookmarks: {name}", {{"name", b.name}}));
+        });
+    }
+    d->add_button(tr("Open"), [this, e](Ui &u) { open(u, server_, e.mrl); });
+    d->add_button(tr("Cancel"));
+    ui.show_dialog(std::move(d));
+}
+
 void NetworkPage::item_menu(Ui &ui, size_t i) {
-    if (!folder_.empty() || i >= root_.size()) return;
+    if (!folder_.empty()) {
+        folder_menu(ui, i);
+        return;
+    }
+    if (i >= root_.size()) return;
     const RootItem r = root_[i];
     const bool server = r.what == Item::Saved;
     if (!server && r.what != Item::Recent) return;
@@ -403,7 +478,7 @@ void NetworkPage::edit_server(Ui &ui, const NetEntry &entry) {
             if (s.mrl != old) continue;
             s.mrl = mrl;
             s.name = label.text().empty() ? mrl_display_name(mrl) : label.text();
-            s.detail = tr("{protocol} · saved", {{"protocol", mrl_protocol(mrl)}});
+            s.detail = s.bookmark ? bookmark_detail(mrl) : tr("{protocol} · saved", {{"protocol", mrl_protocol(mrl)}});
         }
         save_places();
         WNK_LOGI(kCat, "edited server %s", loggable(mrl).c_str());

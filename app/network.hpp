@@ -44,6 +44,7 @@ struct NetEntry {
     // item's dc:date (VLC's Date meta), which depends on the server (MiniDLNA: the file's; Plex,
     // Jellyfin: the release). Shares and exports carry none.
     int64_t date_s = 0;
+    bool bookmark = false;  // a saved folder of a server (bookmark_for), not a whole server
     bool playable() const { return kind == Kind::Video || kind == Kind::Audio || kind == Kind::Media; }
 };
 
@@ -90,6 +91,11 @@ int64_t parse_dlna_date(const std::string &text);
 void sort_net_entries(std::vector<NetEntry> *entries, SortMode mode);
 // Whether any entry (a folder too, not a server) has a date.
 bool net_has_dates(const std::vector<NetEntry> &entries);
+// Servers found by more than one discovery, once: the same computer from NetBIOS ("smb://OFFICE-PC")
+// and WS-Discovery ("smb://192.0.2.30/", named "OFFICE-PC") is one entry of the same protocol and name
+// (case aside), the one with a name for a host (its saved sign-in stays under that name), else the
+// first. Order kept.
+void merge_discovered(std::vector<NetEntry> *servers);
 // For the player: the entry as a FileEntry whose path is the MRL.
 wnk::platform::FileEntry to_file_entry(const NetEntry &e);
 
@@ -104,5 +110,15 @@ bool save_saved_places(wnk::storage::KeyValueStore *store, const SavedPlaces &pl
 std::string saved_places_json(const SavedPlaces &places);
 SavedPlaces saved_places_from_json(const std::string &json);
 void remember_url(SavedPlaces *places, const std::string &url);
+// A folder of a server as a bookmark among the saved servers: "Films · NAS" (the folder, then the
+// server's name when it is not already the folder's), its address ending in '/', kind Server.
+NetEntry bookmark_for(const NetEntry &folder, const std::string &server_name);
+// A bookmark's subtitle: "SMB · bookmark".
+std::string bookmark_detail(const std::string &mrl);
+// Whether `mrl` is a saved server or bookmark (a final '/' aside).
+bool is_saved(const SavedPlaces &places, const std::string &mrl);
+// Adds or replaces (the same address) a saved server or bookmark; removes one by its address.
+void save_place(SavedPlaces *places, const NetEntry &entry);
+void unsave_place(SavedPlaces *places, const std::string &mrl);
 
 }  // namespace vplayer

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "vlc_dialogs.hpp"
 
+#include "signin_notice.hpp"
 #include "vlc_engine.hpp"
 
 #include "wnk/log.hpp"
@@ -18,6 +19,21 @@ namespace vplayer {
 namespace {
 constexpr const char *kCat = "dialogs";
 std::string str(const char *s) { return s ? s : ""; }
+
+// A button that answers libVLC's dialog. The kit's Dialog::add_button closes the dialog before it
+// runs the handler, so on_dismiss would run while nothing was answered yet and take the press for
+// Back: libVLC's dialog was dismissed (and freed by libVLC) and then answered again, writing the
+// sign-in into freed memory, a heap corruption that aborted the app. This button marks the dialog
+// answered first, then closes it, then answers.
+void add_answer_button(wnk::ui::Dialog &d, std::string text, std::shared_ptr<bool> answered,
+                       wnk::ui::ClickHandler on_click) {
+    wnk::ui::Dialog *dialog = &d;  // kept alive by the Ui while its button is handled
+    d.add_button(std::move(text), {}).set_on_click([dialog, answered, on_click](wnk::ui::Ui &ui) {
+        *answered = true;
+        dialog->dismiss(ui);
+        on_click(ui);
+    });
+}
 }  // namespace
 
 #if VPLAYER_HAVE_LIBVLC
@@ -32,6 +48,9 @@ struct VlcDialogsCallbacks {
         if (text && *text) msg += (msg.empty() ? "" : ": ") + str(text);
         msg = loggable(msg);  // VLC's messages quote the address, password and all
         WNK_LOGW(kCat, "libVLC error: %s", msg.c_str());
+        // "SMB2 operation failed: Session setup failed with (0xc000006d) STATUS_LOGON_FAILURE." in words.
+        if (std::string reason = signin_failure_reason(msg); !reason.empty())
+            msg = tr("Could not sign in. {reason}", {{"reason", reason}});
         s->main_.post([s, alive = std::weak_ptr<bool>(s->alive_), msg] {
             if (alive.lock()) s->ui_().toast(msg, 5000);
         });
@@ -98,25 +117,31 @@ VlcDialogs::~VlcDialogs() {
 void VlcDialogs::show_login(libvlc_dialog_id *id, const std::string &title, const std::string &text,
                             const std::string &user, bool ask_store) {
     using namespace wnk::ui;
-    auto d = std::make_unique<Dialog>(title.empty() ? tr("Sign in") : title, text);
+    // Asked again (a refused sign-in, or a saved one that stopped working): say why above VLC's text.
+    const std::string key = title + "\n" + text;
+    const std::string notice = signin_notices().notice(key, user);
+    if (!notice.empty()) WNK_LOGI(kCat, "sign-in asked again: %s", notice.c_str());
+    auto d = std::make_unique<Dialog>(title.empty() ? tr("Sign in") : title, notice.empty() ? text : notice + "\n\n" + text);
     auto &name = d->body().add<TextField>(tr("User name"));
     name.set_text(user);
     auto &pass = d->body().add<TextField>(tr("Password"));
     pass.set_password(true);
     Toggle *remember = ask_store ? &d->body().add<Toggle>(remember_label, true) : nullptr;
     auto answered = std::make_shared<bool>(false);
-    d->add_button(tr("Sign in"), [this, id, answered, &name, &pass, remember](Ui &) {
-        *answered = true;
+    // "Remember" only says to keep it once it works: libVLC stores a sign-in after the server took it.
+    add_answer_button(*d, tr("Sign in"), answered, [id, key, &name, &pass, remember](Ui &) {
+        signin_notices().on_sent(key);
         libvlc_dialog_post_login(id, name.text().c_str(), pass.text().c_str(), remember != nullptr && remember->on());
         WNK_LOGI(kCat, "sign-in sent for %s", name.text().c_str());
     });
-    d->add_button(tr("Cancel"), [this, answered, id](Ui &) {
-        *answered = true;
+    add_answer_button(*d, tr("Cancel"), answered, [this, id, key](Ui &) {
+        signin_notices().on_cancelled(key);
         libvlc_dialog_dismiss(id);
         if (on_login_cancelled) on_login_cancelled();
     });
-    d->on_dismiss = [this, id, answered](Ui &) {
+    d->on_dismiss = [this, id, answered, key](Ui &) {
         if (!*answered) {  // Back
+            signin_notices().on_cancelled(key);
             libvlc_dialog_dismiss(id);
             if (on_login_cancelled) on_login_cancelled();
         }
@@ -130,20 +155,10 @@ void VlcDialogs::show_question(libvlc_dialog_id *id, const std::string &title, c
     using namespace wnk::ui;
     auto d = std::make_unique<Dialog>(title, text);
     auto answered = std::make_shared<bool>(false);
-    if (!action1.empty())
-        d->add_button(action1, [id, answered](Ui &) {
-            *answered = true;
-            libvlc_dialog_post_action(id, 1);
-        });
-    if (!action2.empty())
-        d->add_button(action2, [id, answered](Ui &) {
-            *answered = true;
-            libvlc_dialog_post_action(id, 2);
-        });
-    d->add_button(cancel_text.empty() ? tr("Cancel") : cancel_text, [id, answered](Ui &) {
-        *answered = true;
-        libvlc_dialog_dismiss(id);
-    });
+    if (!action1.empty()) add_answer_button(*d, action1, answered, [id](Ui &) { libvlc_dialog_post_action(id, 1); });
+    if (!action2.empty()) add_answer_button(*d, action2, answered, [id](Ui &) { libvlc_dialog_post_action(id, 2); });
+    add_answer_button(*d, cancel_text.empty() ? tr("Cancel") : cancel_text, answered,
+                      [id](Ui &) { libvlc_dialog_dismiss(id); });
     d->on_dismiss = [this, id, answered](Ui &) {
         if (!*answered) libvlc_dialog_dismiss(id);
         open_.erase(id);
