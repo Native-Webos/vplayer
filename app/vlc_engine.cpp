@@ -175,6 +175,8 @@ std::unique_ptr<VlcEngine> VlcEngine::create(const std::string &app_dir, VlcInfo
         mono.c_str(),
         "--freetype-outline-thickness=4",
         "--freetype-rel-fontsize=12",
+        // Each line's direction from its text (VLC's default is left to right), for Arabic and Hebrew.
+        "--freetype-text-direction=2",
         // Software decoding on a 3-core TV CPU: allow FFmpeg's non-bit-exact speedups and skip the
         // H.264/HEVC deblocking filter on non-reference frames (invisible in motion, ~20-30% less work).
         "--avcodec-fast",
