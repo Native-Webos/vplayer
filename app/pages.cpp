@@ -210,11 +210,23 @@ Label &heading(View &parent, const std::string &text, float size = 36) {
     return l;
 }
 
+// Home's scrolling. A view that shows without scrolling brings the page back to its top: the title
+// and the feature's picture above the first buttons take no focus, so the focus alone never reaches them.
+class HomeScroll final : public ScrollView {
+ protected:
+    void on_descendant_focused(Ui &ui, View *child, View *focused) override {
+        if (ui.focus_source() != FocusSource::Pointer && focused->frame().bottom() <= content_rect().bottom())
+            scroll_to(0);
+        else
+            ScrollView::on_descendant_focused(ui, child, focused);
+    }
+};
+
 }  // namespace
 
 HomePage::HomePage(Services &services) : s_(services) {
     name = "page.video";
-    auto &scroll = add<ScrollView>();
+    auto &scroll = add<HomeScroll>();
     scroll.set_width(Dim::fill());
     scroll.set_height(Dim::fill());
     scroll.margin = 96;
