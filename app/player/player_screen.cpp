@@ -17,6 +17,7 @@
 #include "subtitle_encoding.hpp"
 #include "tr.hpp"
 #include "player/clock_view.hpp"
+#include "player/fallback_fonts.hpp"
 #include "player/vlc_vars.hpp"
 #include "ui/theme.hpp"
 
@@ -2383,11 +2384,13 @@ void PlayerScreen::update_subtitles(float dt) {
     if (header.empty()) return;
     subs_ass_done_ = true;
     const std::string font = s_.ctx->launch().app_dir + "/fonts/Inter-SemiBold.ttf";
-    const auto fonts = playback_->subtitle_fonts();
+    auto fonts = playback_->subtitle_fonts();
+    const size_t attached = fonts.size();
+    for (auto &f : fallback_fonts(s_.ctx->launch().app_dir + "/fonts")) fonts.push_back(std::move(f));
     const bool styled = subs_->set_ass_track(header, fonts, font, size.first > 0 ? size.first : 1920,
                                              size.second > 0 ? size.second : 1080);
     WNK_LOGI(kCat, "subtitles: track %d, ASS %s, %zu attached font(s)", track, styled ? "styled by libass" : "as plain text",
-             fonts.size());
+             attached);
 }
 
 void PlayerScreen::show_controls(Ui &ui, bool focus_play) {
