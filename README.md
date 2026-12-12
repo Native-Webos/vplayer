@@ -24,6 +24,7 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
   frame, A-B repeat, repeat, sleep timer, bookmarks, and resume with "Continue watching"
 - A queue in the player: shuffle (and back to the order it had), play a file now or next, move
   files, take them out; "Play all" and "Shuffle" on any folder in Browse
+- Home, or another app in front, pauses the video or music
 - Music keeps playing while you browse: Back leaves the player, the song shows in the menu on the
   left (OK opens the player again), the remote's play keys pause it, and music files can join its
   queue from Browse ("Play next", "Add to the queue")
@@ -52,6 +53,9 @@ Not affiliated with VideoLAN. "VLC" is a VideoLAN trademark.
   links (with VLC's decoders)
 - Subtitle files beside the video, locally or on a share, and downloads from OpenSubtitles with
   your own API key
+- Fonts for Arabic, Hebrew, Armenian, Georgian, the Indian scripts, Sinhala, Thai, Lao, Khmer,
+  Myanmar, Tibetan, Ethiopic, Thaana, Chinese, Japanese and Korean come with the app, on both
+  decoders; Arabic and Hebrew lines read right to left
 - Delay, size, colour and a background box
 - A second subtitle from an SRT, VTT or ASS file beside the video (on a drive or a share), at the top
   (or the bottom when the first is at the top), for two languages at once
