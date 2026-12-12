@@ -95,7 +95,7 @@ TEST("look_colours") {
 // the text.
 TEST("look_style_line") {
     CHECK(subtitle_ass_header().find("Style: Default,Inter,59,&H00FFFFFF,&H000000FF,&H00000000,&HFF000000,"
-                                     "-1,0,0,0,100,100,0,0,1,3,0,2,96,96,80,1\n") != std::string::npos);
+                                     "-1,0,0,0,100,100,0,0,1,3,0,2,96,96,80,-1\n") != std::string::npos);
     SubtitleLook l;
     l.transparency = 50;
     l.outline_transparency = 50;  // 0.5 * 0.5: 75 % transparent, 191
@@ -104,7 +104,7 @@ TEST("look_style_line") {
     l.size = 2;                   // 76 px
     l.outline = 4;                // 0.11 * 76 = 8.4
     CHECK(subtitle_ass_header(l).find("Style: Default,Inter,76,&H80FFFFFF,&H000000FF,&HBF000000,&H4D800000,"
-                                      "-1,0,0,0,100,100,0,0,4,8.4,19,2,96,96,80,1\n") != std::string::npos);
+                                      "-1,0,0,0,100,100,0,0,4,8.4,19,2,96,96,80,-1\n") != std::string::npos);
     SubtitleLook none;
     none.outline = 0;
     CHECK(subtitle_ass_header(none).find(",0,0,1,0,0,2,") != std::string::npos);  // no outline at all
@@ -130,16 +130,16 @@ TEST("clock_style_line") {
 // Bottom and top centre, the middle of either side (wrapping in that half); the controls' room.
 TEST("look_positions") {
     SubtitleLook l;
-    CHECK(subtitle_ass_header(l).find(",2,96,96,80,1\n") != std::string::npos);
-    CHECK(subtitle_ass_header(l, 0.28f).find(",2,96,96,302,1\n") != std::string::npos);  // above the bar
+    CHECK(subtitle_ass_header(l).find(",2,96,96,80,-1\n") != std::string::npos);
+    CHECK(subtitle_ass_header(l, 0.28f).find(",2,96,96,302,-1\n") != std::string::npos);  // above the bar
     l.position = SubtitleLook::Top;
     l.margin = 40;
-    CHECK(subtitle_ass_header(l).find(",8,96,96,40,1\n") != std::string::npos);
-    CHECK(subtitle_ass_header(l, 0.14f).find(",8,96,96,151,1\n") != std::string::npos);  // under the title line
+    CHECK(subtitle_ass_header(l).find(",8,96,96,40,-1\n") != std::string::npos);
+    CHECK(subtitle_ass_header(l, 0.14f).find(",8,96,96,151,-1\n") != std::string::npos);  // under the title line
     l.position = SubtitleLook::Left;
-    CHECK(subtitle_ass_header(l, 0.28f).find(",4,40,1056,0,1\n") != std::string::npos);
+    CHECK(subtitle_ass_header(l, 0.28f).find(",4,40,1056,0,-1\n") != std::string::npos);
     l.position = SubtitleLook::Right;
-    CHECK(subtitle_ass_header(l).find(",6,1056,40,0,1\n") != std::string::npos);
+    CHECK(subtitle_ass_header(l).find(",6,1056,40,0,-1\n") != std::string::npos);
 }
 
 // Plain text (teletext, captions, MP4 text, WebVTT) as an ASS event: braces escaped, a backslash that
@@ -387,4 +387,9 @@ TEST("look_box_rendered") {
     CHECK(blue > white);  // the box is larger than the letters on it
     CHECK(white > 0);
     CHECK(top > 900);     // at the bottom
+}
+
+TEST("subtitle header: each line takes its direction from its text") {
+    const std::string header = subtitle_ass_header(SubtitleLook{}, 0);
+    CHECK(header.find(",-1\n\n[Events]") != std::string::npos);
 }

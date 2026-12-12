@@ -229,7 +229,10 @@ std::string subtitle_ass_header(const SubtitleLook &look, float room) {
            ",&H000000FF," + ass_colour(look.outline_colour, look.outline_opacity()) + "," +
            ass_colour(look.box_colour, box ? look.box_opacity() : 0) + ",-1,0,0,0,100,100,0,0," + (box ? "4," : "1,") +
            outline_text + "," + std::to_string(pad) + "," + std::to_string(align) + "," + std::to_string(ml) + "," +
-           std::to_string(mr) + "," + std::to_string(mv) + ",1\n\n"
+           std::to_string(mr) + "," + std::to_string(mv) +
+           // Encoding -1 (libass): each line's direction from its own text, so Arabic and Hebrew
+           // punctuation goes to the right end.
+           ",-1\n\n"
            // The standard event format: libass maps Matroska-style packets ("ReadOrder, Layer, Style,
            // ...") onto it, skipping its first three names (Layer, Start, End).
            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
