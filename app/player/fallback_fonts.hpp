@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The letters Inter lacks (Arabic, Hebrew, Thai, Devanagari), for libass: assets/fonts/Fallback-*.ttf,
+// The letters Inter lacks (Arabic, Hebrew, Thai, Armenian and the Indian scripts), for libass: assets/fonts/Fallback-*.ttf,
 // made by tools/make-fallback-fonts.py. libass finds them by their family, "sans-serif", once they
 // are added to a track as fonts a video carries are.
 #pragma once

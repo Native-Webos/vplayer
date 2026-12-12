@@ -10,6 +10,10 @@ of the family "sans-serif". So each font is changed in three ways:
   - its character map keeps only its script, so Latin letters, digits and spaces stay Inter's;
   - its line metrics are Inter's, so libass sizes it like Inter.
 The glyphs and the shaping tables are Noto's, unchanged.
+
+Fallback-Latin.ttf is Inter itself, only renamed. libass's own last resort, the default font file,
+gets no face ID, so libass can take it for a face it already has and draw boxes, spaces included.
+Found as a "sans-serif" font, Inter never comes that way.
 """
 import struct
 import sys
@@ -21,6 +25,15 @@ SCRIPTS = {
     "Hebrew": [(0x0590, 0x05FF), (0xFB1D, 0xFB4F)],
     "Thai": [(0x0E00, 0x0E7F)],
     "Devanagari": [(0x0900, 0x097F), (0x1CD0, 0x1CFF), (0xA8E0, 0xA8FF)],
+    "Bengali": [(0x0980, 0x09FF)],
+    "Gurmukhi": [(0x0A00, 0x0A7F)],
+    "Gujarati": [(0x0A80, 0x0AFF)],
+    "Oriya": [(0x0B00, 0x0B7F)],
+    "Tamil": [(0x0B80, 0x0BFF), (0x11FC0, 0x11FFF)],
+    "Telugu": [(0x0C00, 0x0C7F)],
+    "Kannada": [(0x0C80, 0x0CFF)],
+    "Malayalam": [(0x0D00, 0x0D7F)],
+    "Armenian": [(0x0530, 0x058F), (0xFB13, 0xFB17)],
 }
 
 
@@ -99,7 +112,7 @@ def cmap_table(mapping):
     return struct.pack(">HHHHIHHI", 0, 2, 0, 4, 20, 3, 10, 20) + subtable
 
 
-def name_table(name, script):
+def name_table(name, script, style="Bold"):
     """The new names; the copyright (0) and licence (13, 14) notices stay."""
     kept = {}
     count, strings = struct.unpack_from(">HH", name, 2)
@@ -107,7 +120,7 @@ def name_table(name, script):
         platform, _, language, ident, length, offset = struct.unpack_from(">6H", name, 6 + 12 * i)
         if platform == 3 and language == 0x409 and ident in (0, 5, 13, 14):
             kept[ident] = name[strings + offset:strings + offset + length].decode("utf-16-be")
-    kept.update({1: "sans-serif", 2: "Bold", 4: "Pylon Fallback " + script, 6: "PylonFallback-" + script})
+    kept.update({1: "sans-serif", 2: style, 4: "Pylon Fallback " + script, 6: "PylonFallback-" + script})
     records, data = b"", b""
     for ident in sorted(kept):
         text = kept[ident].encode("utf-16-be")
@@ -135,6 +148,10 @@ def main():
         sys.exit(__doc__)
     fonts = Path(__file__).resolve().parent.parent / "assets" / "fonts"
     inter = read_tables((fonts / "Inter-SemiBold.ttf").read_bytes())
+    latin = dict(inter)
+    latin[b"name"] = name_table(latin[b"name"], "Latin", "Regular")
+    latin.pop(b"DSIG", None)
+    (fonts / "Fallback-Latin.ttf").write_bytes(write_font(latin))
     for script, ranges in SCRIPTS.items():
         tables = read_tables((Path(sys.argv[1]) / f"NotoSans{script}-Bold.ttf").read_bytes())
         wanted = ranges + JOINERS

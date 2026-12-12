@@ -1,8 +1,9 @@
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
-Fallback-*.ttf are made from Noto Sans (https://github.com/googlefonts/noto-fonts) by
+Fallback-Latin.ttf is Inter, renamed. The other Fallback-*.ttf are made from Noto Sans (https://github.com/googlefonts/noto-fonts) by
 tools/make-fallback-fonts.py:
-Copyright 2015-2020 Google LLC (Arabic), 2019 Google Inc. (Hebrew), 2016 Google Inc. (Thai),
-2015 Google Inc. (Devanagari). All Rights Reserved.
+Copyright 2015-2020 Google LLC (Arabic, Armenian), 2019 Google LLC (Oriya, Telugu),
+2015-2019 Google Inc. (Hebrew, Devanagari, Bengali, Gurmukhi, Gujarati, Kannada, Malayalam),
+2016-2017 Google Inc. (Thai, Tamil). All Rights Reserved.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
