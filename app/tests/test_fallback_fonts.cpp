@@ -11,7 +11,7 @@ using namespace vplayer;
 
 TEST("fallback fonts: every script is read from the font folder") {
     const auto fonts = fallback_fonts(VPLAYER_TEST_FONT_DIR);
-    CHECK_EQ(fonts.size(), size_t{14});
+    CHECK_EQ(fonts.size(), size_t{24});
     for (const auto &f : fonts) CHECK(f.data && f.data->size() > 10000);
 }
 

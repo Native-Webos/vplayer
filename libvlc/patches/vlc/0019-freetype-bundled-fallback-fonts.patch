@@ -1,8 +1,8 @@
 diff --git a/modules/text_renderer/freetype/platform_fonts.c b/modules/text_renderer/freetype/platform_fonts.c
-index 92bda68..77bfc78 100644
+index 92bda68..1932d8b 100644
 --- a/modules/text_renderer/freetype/platform_fonts.c
 +++ b/modules/text_renderer/freetype/platform_fonts.c
-@@ -588,12 +588,40 @@ char* Dummy_Select( filter_t *p_filter, const char* psz_font,
+@@ -588,12 +588,41 @@ char* Dummy_Select( filter_t *p_filter, const char* psz_font,
                      bool b_bold, bool b_italic,
                      int *i_idx, uni_char_t codepoint )
  {
@@ -19,7 +19,8 @@ index 92bda68..77bfc78 100644
 +        static const char *const ppsz_scripts[] =
 +            { "Arabic", "Hebrew", "Thai", "Devanagari", "Bengali", "Gurmukhi",
 +              "Gujarati", "Oriya", "Tamil", "Telugu", "Kannada", "Malayalam",
-+              "Armenian" };
++              "Armenian", "Sinhala", "Georgian", "Lao", "Khmer", "Myanmar",
++              "Ethiopic", "Thaana", "Tibetan", "CJK", "Korean" };
 +        char *psz_default = var_InheritString( p_filter, "freetype-font" );
 +        const char *psz_sep = psz_default ? strrchr( psz_default, '/' ) : NULL;
 +        char *psz_found = NULL;

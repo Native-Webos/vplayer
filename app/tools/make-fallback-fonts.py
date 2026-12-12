@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Makes assets/fonts/Fallback-*.ttf, the subtitle letters Inter lacks, from Noto Sans (OFL 1.1).
+"""Makes assets/fonts/Fallback-*.ttf, the subtitle letters Inter lacks.
 
-    make-fallback-fonts.py NOTO_DIR      (Debian: /usr/share/fonts/truetype/noto, from fonts-noto-core)
+    make-fallback-fonts.py DIR...        folders searched for the source fonts, e.g. /usr/share/fonts/truetype
+
+Sources (Debian packages): Noto (OFL 1.1, fonts-noto-core), DroidSansFallbackFull.ttf for Chinese
+and Japanese (Apache 2.0, fonts-droid-fallback), NanumGothicBold.ttf for Korean (OFL 1.1, fonts-nanum;
+its names are reserved, so ours do not use them).
 
 libass, without a font provider, looks for a missing letter only in fonts of the style's family and
 of the family "sans-serif". So each font is changed in three ways:
   - its family is "sans-serif";
   - its character map keeps only its script, so Latin letters, digits and spaces stay Inter's;
   - its line metrics are Inter's, so libass sizes it like Inter.
-The glyphs and the shaping tables are Noto's, unchanged.
+The glyphs and the shaping tables are unchanged, except in the two large fonts (Chinese and Japanese,
+Korean): the glyphs no kept character uses are emptied, and the substitution tables dropped.
 
 Fallback-Latin.ttf is Inter itself, only renamed. libass's own last resort, the default font file,
 gets no face ID, so libass can take it for a face it already has and draw boxes, spaces included.
@@ -34,7 +39,25 @@ SCRIPTS = {
     "Kannada": [(0x0C80, 0x0CFF)],
     "Malayalam": [(0x0D00, 0x0D7F)],
     "Armenian": [(0x0530, 0x058F), (0xFB13, 0xFB17)],
+    "Sinhala": [(0x0D80, 0x0DFF)],
+    "Georgian": [(0x10A0, 0x10FF), (0x1C90, 0x1CBF), (0x2D00, 0x2D2F)],
+    "Lao": [(0x0E80, 0x0EFF)],
+    "Khmer": [(0x1780, 0x17FF), (0x19E0, 0x19FF)],
+    "Myanmar": [(0x1000, 0x109F), (0xA9E0, 0xA9FF), (0xAA60, 0xAA7F)],
+    "Ethiopic": [(0x1200, 0x139F), (0x2D80, 0x2DDF), (0xAB00, 0xAB2F)],
+    "Thaana": [(0x0780, 0x07BF)],
+    "Tibetan": [(0x0F00, 0x0FFF)],
+    "CJK": [(0x2E80, 0x2FDF), (0x3000, 0x312F), (0x3190, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF),
+            (0xFE30, 0xFE4F), (0xFF00, 0xFFEF)],
+    "Korean": [(0x1100, 0x11FF), (0x3130, 0x318F), (0xA960, 0xA97F), (0xAC00, 0xD7FF)],
 }
+# The source file of each script, where it is not NotoSans<script>-Bold.ttf, and its style.
+SOURCES = {
+    "Tibetan": ("NotoSerifTibetan-Bold.ttf", "Bold"),
+    "CJK": ("DroidSansFallbackFull.ttf", "Regular"),  # emboldened by the renderer
+    "Korean": ("NanumGothicBold.ttf", "Bold"),
+}
+LARGE = ("CJK", "Korean")
 
 
 def read_tables(data):
@@ -106,10 +129,53 @@ def character_map(cmap):
 
 
 def cmap_table(mapping):
-    groups = b"".join(struct.pack(">III", c, c, g) for c, g in sorted(mapping.items()))
-    subtable = struct.pack(">HHIII", 12, 0, 16 + len(groups), 0, len(mapping)) + groups
+    runs = []  # [first code, last code, first glyph]
+    for c, g in sorted(mapping.items()):
+        if runs and c == runs[-1][1] + 1 and g == runs[-1][2] + c - runs[-1][0]:
+            runs[-1][1] = c
+        else:
+            runs.append([c, c, g])
+    groups = b"".join(struct.pack(">III", *run) for run in runs)
+    subtable = struct.pack(">HHIII", 12, 0, 16 + len(groups), 0, len(runs)) + groups
     # Two records, one subtable: Unicode (0, 4) and Windows full Unicode (3, 10).
     return struct.pack(">HHHHIHHI", 0, 2, 0, 4, 20, 3, 10, 20) + subtable
+
+
+def prune_glyphs(tables, used):
+    """Empties the glyphs outside `used` (and what their composites are made of); glyph IDs stay."""
+    count = struct.unpack_from(">H", tables[b"maxp"], 4)[0]
+    long_loca = struct.unpack_from(">h", tables[b"head"], 50)[0]
+    if long_loca:
+        at = struct.unpack_from(">%dI" % (count + 1), tables[b"loca"])
+    else:
+        at = [2 * o for o in struct.unpack_from(">%dH" % (count + 1), tables[b"loca"])]
+    glyf = tables[b"glyf"]
+    keep, todo = set(), [0, *used]
+    while todo:
+        glyph = todo.pop()
+        if glyph in keep or glyph >= count:
+            continue
+        keep.add(glyph)
+        data = glyf[at[glyph]:at[glyph + 1]]
+        if len(data) < 10 or struct.unpack_from(">h", data)[0] >= 0:
+            continue  # empty or simple
+        offset, flags = 10, 0x20
+        while flags & 0x20:  # MORE_COMPONENTS
+            flags, component = struct.unpack_from(">HH", data, offset)
+            todo.append(component)
+            offset += 4 + (4 if flags & 0x1 else 2)
+            offset += 2 if flags & 0x8 else 4 if flags & 0x40 else 8 if flags & 0x80 else 0
+    out, offsets = bytearray(), [0]
+    for glyph in range(count):
+        if glyph in keep:
+            out += glyf[at[glyph]:at[glyph + 1]]
+            out += b"\0" * (-len(out) % 4)
+        offsets.append(len(out))
+    tables[b"glyf"] = bytes(out)
+    tables[b"loca"] = struct.pack(">%dI" % (count + 1), *offsets)
+    tables[b"head"] = tables[b"head"][:50] + struct.pack(">h", 1) + tables[b"head"][52:]
+    for tag in (b"GSUB", b"GPOS", b"GDEF", b"kern", b"morx"):
+        tables.pop(tag, None)
 
 
 def name_table(name, script, style="Bold"):
@@ -144,8 +210,15 @@ def set_line_metrics(tables, inter):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2:
         sys.exit(__doc__)
+
+    def source(name):
+        for folder in sys.argv[1:]:
+            for found in sorted(Path(folder).rglob(name)):
+                return found
+        sys.exit(f"{name} is not under {' '.join(sys.argv[1:])}")
+
     fonts = Path(__file__).resolve().parent.parent / "assets" / "fonts"
     inter = read_tables((fonts / "Inter-SemiBold.ttf").read_bytes())
     latin = dict(inter)
@@ -153,11 +226,14 @@ def main():
     latin.pop(b"DSIG", None)
     (fonts / "Fallback-Latin.ttf").write_bytes(write_font(latin))
     for script, ranges in SCRIPTS.items():
-        tables = read_tables((Path(sys.argv[1]) / f"NotoSans{script}-Bold.ttf").read_bytes())
-        wanted = ranges + JOINERS
+        file_name, style = SOURCES.get(script, (f"NotoSans{script}-Bold.ttf", "Bold"))
+        tables = read_tables(source(file_name).read_bytes())
+        wanted = ranges if script in LARGE else ranges + JOINERS
         mapping = {c: g for c, g in character_map(tables[b"cmap"]).items() if any(a <= c <= b for a, b in wanted)}
         tables[b"cmap"] = cmap_table(mapping)
-        tables[b"name"] = name_table(tables[b"name"], script)
+        tables[b"name"] = name_table(tables[b"name"], script, style)
+        if script in LARGE:
+            prune_glyphs(tables, mapping.values())
         set_line_metrics(tables, inter)
         tables.pop(b"DSIG", None)  # a signature of the unchanged font
         out = fonts / f"Fallback-{script}.ttf"
