@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "vlc_dialogs.hpp"
 
+#include "network.hpp"
 #include "vlc_engine.hpp"
 
 #include "wnk/log.hpp"
@@ -106,6 +107,7 @@ VlcDialogs::~VlcDialogs() {
     if (vlc_ != nullptr) libvlc_dialog_set_callbacks(vlc_, nullptr, nullptr);
     alive_.reset();
     for (auto &d : open_) libvlc_dialog_dismiss(d.first);
+    questions_open -= static_cast<int>(open_.size());
 }
 
 void VlcDialogs::show_login(libvlc_dialog_id *id, const std::string &title, const std::string &text,
@@ -131,9 +133,10 @@ void VlcDialogs::show_login(libvlc_dialog_id *id, const std::string &title, cons
             libvlc_dialog_dismiss(id);
             if (on_login_cancelled) on_login_cancelled();
         }
-        open_.erase(id);
+        questions_open -= static_cast<int>(open_.erase(id));
     };
     open_[id] = &ui_().show_dialog(std::move(d));
+    ++questions_open;
 }
 
 void VlcDialogs::show_question(libvlc_dialog_id *id, const std::string &title, const std::string &text,
@@ -149,9 +152,10 @@ void VlcDialogs::show_question(libvlc_dialog_id *id, const std::string &title, c
                       [id](Ui &) { libvlc_dialog_dismiss(id); });
     d->on_dismiss = [this, id, answered](Ui &) {
         if (!*answered) libvlc_dialog_dismiss(id);
-        open_.erase(id);
+        questions_open -= static_cast<int>(open_.erase(id));
     };
     open_[id] = &ui_().show_dialog(std::move(d));
+    ++questions_open;
 }
 
 void VlcDialogs::cancel(libvlc_dialog_id *id) {
